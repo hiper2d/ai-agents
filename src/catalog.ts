@@ -85,9 +85,9 @@ export const LLM_CONSTANTS = {
     GPT_SOL: 'gpt-sol',
     GPT: 'gpt',
     GPT_MINI: 'gpt-mini',
-    // Gemini 4 Argon sits above Pro; version-free id so a later Argon repoint keeps persisted ids.
+    // Gemini 4 Neon sits above Pro; version-free id so a later repoint keeps persisted ids.
+    // (`gemini-argon`, Gemini 4 Argon, was here 2026-10-13 to 2026-12-01: see the Neon entry.)
     GEMINI_NEON: 'gemini-neon',
-    GEMINI_ARGON: 'gemini-argon',
     GEMINI_PRO: 'gemini-pro',
     GEMINI_FLASH: 'gemini-flash',
     GEMINI_LITE: 'gemini-lite',
@@ -171,7 +171,7 @@ export interface ModelConfig {
     // agent clamps the value to the nearest level its API takes before sending. So a catalog
     // pin or a per-call override can use any level; prefer one the model natively supports
     // (Anthropic adaptive low|medium|high|xhigh|max, OpenAI minimal|low|medium|high|xhigh,
-    // Gemini 3.x minimal|low|medium|high — 3.1 Pro, Argon and Hydrogen reject 'minimal' —, Fugu
+    // Gemini 3.x minimal|low|medium|high — 3.1 Pro, Neon and Hydrogen reject 'minimal' —, Fugu
     // high|xhigh|max, GLM-5.3 and DeepSeek V4 low|high|max).
     reasoningEffort?: ReasoningEffort; // Effort-based APIs (Anthropic adaptive thinking, Gemini 3.x)
     thinkingBudgetTokens?: number; // Budget-based APIs (Anthropic enabled thinking, Qwen thinking_budget)
@@ -331,22 +331,14 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
     // 2.5-era thinkingBudget: 1024 (2026-08-06), which HAD been binding — so Flash Lite now
     // thinks noticeably less under its "minimal" default (0.8s/49-token votes vs 4.5s/650
     // budgeted); bump it to 'low' if its output quality visibly drops.
-    // Gemini 4 Argon (added 2026-10-13, id verified against GET /v1beta/models): Google's
-    // flagship reasoning model, 1M in / 32K out. Same thinkingLevel dialect as 3.x — accepts
-    // low|medium|high, rejects 'minimal' (probed). Pinned 'high' like Pro: on a 1.7K-token game
-    // prompt 'medium' thought 0 tokens (3.2s) while 'high' thought 622 (8.1s); the level is a
-    // ceiling, so 'high' leaves the dynamic range open. No `temperature`: Gemini 4 accepts it
-    // but Google deprecated sampling params (see the Pro note). Story-pipeline speed as Game
-    // Master not measured yet — run the host's live story suite before trusting it there.
-    // Pinned medium 2026-10-14 (was high since it shipped on 2026-10-13). Two days of
-    // production turns at high measured p50 21s / p90 40s with three 60s timeouts, and the
-    // werewolf day-2 vote fixture took 16-34s (380-415 output tokens). At medium the same
-    // prompt took 4-11s (75-110 output tokens) with the same vote target and a reason just
-    // as specific — the same trade Grok 4.7 made on 2026-10-06.
+    // Gemini 4 Argon (`gemini-argon`, 2026-10-13) REMOVED 2026-12-01: Google retires it on
+    // 2026-12-15 and redirects `gemini-4-argon` to Gemini 4 Carbon, which was probed
+    // 2026-11-10 and not added (47-61s on a tiny prompt at medium, past the 60s timeout at
+    // high). Its price also doubled on 2026-12-01. Hosts map the retired id to Neon.
     // Gemini 4 Neon (added 2026-11-18, id verified against GET /v1beta/models): 1M in / 64K
     // out. Same thinkingLevel dialect — accepts low|medium|high, rejects 'minimal' and 'none'
-    // (probed). Pinned LOW: it thinks even there (200-1,500 tokens a turn where Argon at medium
-    // reports none). Werewolf day-3 prompt (10.5K tokens, cold cache, 2 runs, medians):
+    // (probed). Pinned LOW: it thinks even there (200-1,500 tokens a turn where the retired Argon at
+    // medium reported none). Werewolf day-3 prompt (10.5K tokens, cold cache, 2 runs, medians):
     // low = discussion 8.9s, vote 12.9s, night 10.7s, end-of-day notes 36s, 3.8-5.9¢ a turn;
     // medium = 15-16s on the short turns for no visible gain; high = 21-23s, notes 51s.
     // No `temperature` (see the Pro note). Speed tag owed until it has 100 production turns.
@@ -357,16 +349,6 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
         hasThinking: true,
         reasoningEffort: 'low',
         tags: ['expensive'],
-    },
-    [LLM_CONSTANTS.GEMINI_ARGON]: {
-        displayName: 'Gemini 4 Argon',
-        modelApiName: 'gemini-4-argon',
-        apiKeyName: API_KEY_CONSTANTS.GOOGLE,
-        hasThinking: true,
-        reasoningEffort: 'medium',
-        // slow: werewolf prod 2026-10-21, 193 calls over 30 days, p50 12s, p90 34s, max 207s;
-        // 3 of 50 night actions past the 60s timeout even at medium effort.
-        tags: ['slow', 'expensive'],
     },
     [LLM_CONSTANTS.GEMINI_PRO]: {
         displayName: 'Gemini 3.1 Pro Preview',
@@ -995,15 +977,6 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
         inputPrice: 3.0,
         outputPrice: 15.0,
         cacheHitPrice: 0.15
-    },
-    [SupportedAiModels[LLM_CONSTANTS.GEMINI_ARGON].modelApiName]: {
-        // Launch pricing (ai.google.dev pricing page, fetched 2026-10-13), one flat tier — no
-        // >200K long-context rows, unlike 3.1 Pro. DOUBLES on 2026-12-01 to $4.00 / $20.00 /
-        // $0.20 — ACTION NEEDED then. Implicit caching only (explicit caching unsupported),
-        // cached input bills at 5% of the input price. Not on Google's free tier or AI Pro plan.
-        inputPrice: 2.0,
-        outputPrice: 10.0,
-        cacheHitPrice: 0.10
     },
     [SupportedAiModels[LLM_CONSTANTS.GEMINI_PRO].modelApiName]: {
         inputPrice: 2.0,

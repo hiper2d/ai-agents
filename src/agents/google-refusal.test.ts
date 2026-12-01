@@ -82,9 +82,9 @@ describe('GoogleAgent sampling parameters', () => {
     }
 
     it('sends no temperature for Gemini 3.6+ (deprecated, future models reject it), on both ask paths', async () => {
-        // Argon, not the gemini-flash slot: its catalog pin ('medium') differs from the agent's
-        // fallback level ('low'), so the level assertion proves the pin is what reaches the wire.
-        const { agent, calls } = capturing('gemini-4-argon');
+        // (Until 2026-12-01 this used Argon, whose pin 'medium' differed from the agent's
+        // fallback 'low'; both remaining Gemini 4 models are pinned low.)
+        const { agent, calls } = capturing('gemini-4-neon');
         await agent.askText(MESSAGES);
         await agent.askWithZodSchema(ReplySchema, MESSAGES);
         for (const req of calls) {
@@ -92,7 +92,7 @@ describe('GoogleAgent sampling parameters', () => {
             expect(req.config).not.toHaveProperty('topP');
             expect(req.config).not.toHaveProperty('topK');
             expect(req.config.thinkingConfig).not.toHaveProperty('thinkingBudget');
-            expect(req.config.thinkingConfig.thinkingLevel).toBe('MEDIUM');
+            expect(req.config.thinkingConfig.thinkingLevel).toBe('LOW');
         }
     });
 
