@@ -97,7 +97,7 @@ describe('GoogleAgent sampling parameters', () => {
     });
 
     it('keeps the catalog temperature for the pre-3.6 models', async () => {
-        for (const model of ['gemini-3.1-pro-preview', 'gemini-3.5-flash-lite']) {
+        for (const model of ['gemini-3.5-flash-lite']) {
             const { agent, calls } = capturing(model);
             await agent.askText(MESSAGES);
             expect(calls[0].config.temperature).toBe(0.2);

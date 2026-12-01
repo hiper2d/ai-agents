@@ -390,7 +390,6 @@ describe('Token Usage Utils', () => {
                 SupportedAiModels[LLM_CONSTANTS.CLAUDE_OPUS].modelApiName,
                 SupportedAiModels[LLM_CONSTANTS.CLAUDE_SONNET].modelApiName,
                 SupportedAiModels[LLM_CONSTANTS.CLAUDE_HAIKU].modelApiName,
-                SupportedAiModels[LLM_CONSTANTS.GEMINI_PRO].modelApiName,
                 SupportedAiModels[LLM_CONSTANTS.GEMINI_FLASH].modelApiName,
                 SupportedAiModels[LLM_CONSTANTS.MISTRAL_SMALL].modelApiName,
                 SupportedAiModels[LLM_CONSTANTS.GROK].modelApiName,

@@ -88,7 +88,6 @@ export const LLM_CONSTANTS = {
     // Gemini 4 Neon sits above Pro; version-free id so a later repoint keeps persisted ids.
     // (`gemini-argon`, Gemini 4 Argon, was here 2026-10-13 to 2026-12-01: see the Neon entry.)
     GEMINI_NEON: 'gemini-neon',
-    GEMINI_PRO: 'gemini-pro',
     GEMINI_FLASH: 'gemini-flash',
     GEMINI_LITE: 'gemini-lite',
     MISTRAL_SMALL: 'mistral-small',
@@ -171,7 +170,7 @@ export interface ModelConfig {
     // agent clamps the value to the nearest level its API takes before sending. So a catalog
     // pin or a per-call override can use any level; prefer one the model natively supports
     // (Anthropic adaptive low|medium|high|xhigh|max, OpenAI minimal|low|medium|high|xhigh,
-    // Gemini 3.x minimal|low|medium|high — 3.1 Pro, Neon and Hydrogen reject 'minimal' —, Fugu
+    // Gemini 3.x minimal|low|medium|high — Neon and Hydrogen reject 'minimal' —, Fugu
     // high|xhigh|max, GLM-5.3 and DeepSeek V4 low|high|max).
     reasoningEffort?: ReasoningEffort; // Effort-based APIs (Anthropic adaptive thinking, Gemini 3.x)
     thinkingBudgetTokens?: number; // Budget-based APIs (Anthropic enabled thinking, Qwen thinking_budget)
@@ -327,10 +326,12 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
     // Gemini 3.x reasons via the effort dialect (thinkingLevel). The level is a CEILING on an
     // always-dynamic process — the model still scales actual thinking depth per request within
     // it; "high" is the fully open dynamic range. Levels below are each model's documented
-    // default (Pro accepts low|medium|high only — no minimal). This replaced the deprecated
+    // default. This replaced the deprecated
     // 2.5-era thinkingBudget: 1024 (2026-08-06), which HAD been binding — so Flash Lite now
     // thinks noticeably less under its "minimal" default (0.8s/49-token votes vs 4.5s/650
     // budgeted); bump it to 'low' if its output quality visibly drops.
+    // Gemini 3.1 Pro Preview (`gemini-pro`) REMOVED 2026-12-01 (0.43.0), by the host's
+    // decision: Neon covers the top Gemini slot (Pro measured 2.9¢ a turn, was paid-only).
     // Gemini 4 Argon (`gemini-argon`, 2026-10-13) REMOVED 2026-12-01: Google retires it on
     // 2026-12-15 and redirects `gemini-4-argon` to Gemini 4 Carbon, which was probed
     // 2026-11-10 and not added (47-61s on a tiny prompt at medium, past the 60s timeout at
@@ -341,25 +342,13 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
     // medium reported none). Werewolf day-3 prompt (10.5K tokens, cold cache, 2 runs, medians):
     // low = discussion 8.9s, vote 12.9s, night 10.7s, end-of-day notes 36s, 3.8-5.9¢ a turn;
     // medium = 15-16s on the short turns for no visible gain; high = 21-23s, notes 51s.
-    // No `temperature` (see the Pro note). Speed tag owed until it has 100 production turns.
+    // No `temperature` (see the Flash Lite note). Speed tag owed until it has 100 production turns.
     [LLM_CONSTANTS.GEMINI_NEON]: {
         displayName: 'Gemini 4 Neon',
         modelApiName: 'gemini-4-neon',
         apiKeyName: API_KEY_CONSTANTS.GOOGLE,
         hasThinking: true,
         reasoningEffort: 'low',
-        tags: ['expensive'],
-    },
-    [LLM_CONSTANTS.GEMINI_PRO]: {
-        displayName: 'Gemini 3.1 Pro Preview',
-        modelApiName: 'gemini-3.1-pro-preview',
-        apiKeyName: API_KEY_CONSTANTS.GOOGLE,
-        hasThinking: true,
-        reasoningEffort: 'high',
-        // Pre-3.6: still honours sampling params, so it keeps the 0.2 GoogleAgent always sent
-        // before 2026-10-07. 3.6+ ignore them and future Gemini models reject them — leave
-        // `temperature` unset on every newer Gemini entry (GoogleAgent then sends none).
-        temperature: 0.2,
         tags: ['expensive'],
     },
     [LLM_CONSTANTS.GEMINI_FLASH]: {
@@ -377,7 +366,7 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
         //   3.8 Flash low    2.1-2.3s   0                         0.21¢
         // So 'low' is the level that thinks as much as the model it replaces did, a little
         // faster, at twice the cost instead of three times; every run named the same vote target
-        // with a reason as specific. No `temperature` (see the Pro note). No speed tag until it
+        // with a reason as specific. No `temperature` (see the Flash Lite note). No speed tag until it
         // has 100+ production turns (3.8 Flash had none: p50 9.9s).
         displayName: 'Gemini 4 Hydrogen',
         modelApiName: 'gemini-4-hydrogen',
@@ -391,7 +380,9 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
         apiKeyName: API_KEY_CONSTANTS.GOOGLE,
         hasThinking: true,
         reasoningEffort: 'minimal',
-        // Pre-3.6, same as Pro: keeps the 0.2 it always had.
+        // Pre-3.6: still honours sampling params, so it keeps the 0.2 GoogleAgent always sent
+        // before 2026-10-07. 3.6+ ignore them and future Gemini models reject them — leave
+        // `temperature` unset on every newer Gemini entry (GoogleAgent then sends none).
         temperature: 0.2,
         tags: ['very-fast', 'cheap'],
     },
@@ -977,15 +968,6 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
         inputPrice: 3.0,
         outputPrice: 15.0,
         cacheHitPrice: 0.15
-    },
-    [SupportedAiModels[LLM_CONSTANTS.GEMINI_PRO].modelApiName]: {
-        inputPrice: 2.0,
-        outputPrice: 12.0,
-        cacheHitPrice: 0.20,
-        extendedContextInputPrice: 4.0,
-        extendedContextOutputPrice: 18.0,
-        extendedContextCacheHitPrice: 0.40,
-        extendedContextThresholdTokens: 200_000
     },
     [SupportedAiModels[LLM_CONSTANTS.GEMINI_FLASH].modelApiName]: {
         // Gemini 4 Hydrogen (ai.google.dev pricing page, Standard tier, read 2026-11-12): one
