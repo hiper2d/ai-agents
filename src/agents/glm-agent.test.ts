@@ -5,7 +5,7 @@ import { GlmAgent } from './glm-agent';
 /**
  * Request-shape guard for the Z.AI agent (mocked, free).
  *
- * GLM-5.3 forces reasoning on and defaults `reasoning_effort` to 'max', whose reasoning
+ * GLM-5.4 forces reasoning on and defaults `reasoning_effort` to 'max', whose reasoning
  * tokens count against max_tokens — omitting the parameter caused production empty-response
  * failures (2026-08-20). These tests pin the wire contract on both request paths so a
  * refactor can't silently drop the effort override or the thinking flag again.
@@ -15,7 +15,7 @@ const MESSAGES: AIMessage[] = [{ role: 'user', content: 'Say something.' }];
 
 function makeAgent(completion: any): { agent: GlmAgent; captured: { params?: any } } {
   // Real catalog model id so the agent resolves reasoningEffort from the catalog.
-  const agent = new GlmAgent('Mira', 'instruction', 'glm-5.3', 'key', 0.7, false, SILENT_LOGGING);
+  const agent = new GlmAgent('Mira', 'instruction', 'glm-5.4', 'key', 0.7, false, SILENT_LOGGING);
   const captured: { params?: any } = {};
   (agent as any).client = {
     chat: { completions: { create: async (params: any) => { captured.params = params; return completion; } } },
@@ -46,7 +46,7 @@ describe('GlmAgent request shape', () => {
     expect(captured.params.response_format).toEqual({ type: 'json_object' });
   });
 
-  it('reasoning_effort is a value GLM-5.3 accepts (low | high | max only)', async () => {
+  it('reasoning_effort is a value GLM-5.4 accepts (low | high | max only)', async () => {
     const { agent, captured } = makeAgent(textCompletion);
     await agent.askText(MESSAGES);
 

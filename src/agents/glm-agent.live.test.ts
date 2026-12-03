@@ -2,8 +2,8 @@
  * Live contract tests for GlmAgent (real Z.AI API calls — cost money, need Z_AI_API_KEY in
  * .env). Run with `npm run test:live -- src/agents/glm-agent.live`.
  *
- * What these pin: GLM-5.3 always reasons server-side and `enableThinking` only gates whether
- * reasoning_content is surfaced; both 5.3 and 5.3 Flash answer schema-validated asks with
+ * What these pin: GLM-5.4 always reasons server-side and `enableThinking` only gates whether
+ * reasoning_content is surfaced; both 5.4 and 5.3 Flash answer schema-validated asks with
  * usage and cost; a long structured generation parses without truncation; API failures are
  * wrapped as Z.AI errors. Mocked parsing/cost cases live in glm-agent.test.ts.
  */
@@ -22,7 +22,7 @@ function makeAgent(modelId: string = LLM_CONSTANTS.GLM, enableThinking = false, 
 }
 
 describeLive('GlmAgent (live)', () => {
-    it('GLM-5.3 answers a schema-validated ask; reasoning stays hidden when not surfaced', async () => {
+    it('GLM-5.4 answers a schema-validated ask; reasoning stays hidden when not surfaced', async () => {
         const agent = makeAgent(LLM_CONSTANTS.GLM, false);
         const [response, thinking, tokenUsage] = await agent.askWithZodSchema(ReplySchema, sampleHistory());
 
@@ -37,7 +37,7 @@ describeLive('GlmAgent (live)', () => {
         expect(tokenUsage!.costUSD).toBeGreaterThan(0);
     }, 60000);
 
-    it('GLM-5.3 with thinking surfaced still returns a schema-valid reply', async () => {
+    it('GLM-5.4 with thinking surfaced still returns a schema-valid reply', async () => {
         const agent = makeAgent(LLM_CONSTANTS.GLM, true);
         const [response, thinking, tokenUsage] = await agent.askWithZodSchema(ReplySchema, sampleHistory());
 
@@ -65,7 +65,7 @@ describeLive('GlmAgent (live)', () => {
         expect(tokenUsage!.costUSD).toBeGreaterThan(0);
     }, 60000);
 
-    it('GLM-5.3 generates an 8-character scene at a 16k output ceiling without truncating', async () => {
+    it('GLM-5.4 generates an 8-character scene at a 16k output ceiling without truncating', async () => {
         const config = SupportedAiModels[LLM_CONSTANTS.GLM];
         const agent = new GlmAgent(
             'Narrator',

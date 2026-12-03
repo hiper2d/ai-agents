@@ -171,7 +171,7 @@ export interface ModelConfig {
     // pin or a per-call override can use any level; prefer one the model natively supports
     // (Anthropic adaptive low|medium|high|xhigh|max, OpenAI minimal|low|medium|high|xhigh,
     // Gemini 3.x minimal|low|medium|high — Neon and Hydrogen reject 'minimal' —, Fugu
-    // high|xhigh|max, GLM-5.3 and DeepSeek V4 low|high|max).
+    // high|xhigh|max, GLM-5.4 / 5.3 Flash and DeepSeek V4 low|high|max).
     reasoningEffort?: ReasoningEffort; // Effort-based APIs (Anthropic adaptive thinking, Gemini 3.x)
     thinkingBudgetTokens?: number; // Budget-based APIs (Anthropic enabled thinking, Qwen thinking_budget)
     // Per-request output ceiling, overriding DEFAULT_MAX_OUTPUT_TOKENS. Only set it for models
@@ -497,14 +497,17 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
     },
 
     // Z.AI models — thinking-only entry (non-thinking variant retired 2026-08-05)
-    // reasoningEffort MUST be set: GLM-5.3 forces reasoning on and defaults the effort to 'max',
+    // GLM-5.4 since 2026-12-02 (was 5.3): same price, same contract (docs.z.ai/guides/llm/glm-5.4,
+    // /guides/capabilities/thinking: thinking.type only 'enabled', reasoning_effort low|high|max,
+    // default max). There is no 5.4 Flash; the Flash slot stays on 5.3.
+    // reasoningEffort MUST be set: GLM forces reasoning on and defaults the effort to 'max',
     // and its reasoning tokens count against max_tokens. At 'max' a long-context request can
     // burn the whole 8192 budget on reasoning and return finish_reason 'length' with content ""
     // (prod empty-response incidents + live repro, 2026-08-20). 'high' answered the same test
     // prompt with ~10x fewer reasoning tokens.
     [LLM_CONSTANTS.GLM]: {
-        displayName: 'GLM-5.3',
-        modelApiName: 'glm-5.3',
+        displayName: 'GLM-5.4',
+        modelApiName: 'glm-5.4',
         apiKeyName: API_KEY_CONSTANTS.Z_AI,
         hasThinking: true,
         temperature: 0.7,
@@ -513,7 +516,7 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
         // at 2x default rather than DeepSeek's 65536 to bound worst-case latency on a slow model.
         maxOutputTokens: 16384,
     },
-    // GLM-5.3-Flash (added 2026-08-30): the cheap sibling. Same API contract as GLM-5.3 —
+    // GLM-5.3-Flash (added 2026-08-30): the cheap sibling. Same API contract as GLM-5.4 —
     // thinking cannot be disabled and reasoning_effort takes low|high|max only
     // (docs.z.ai/guides/llm/glm-5.3-flash, /guides/capabilities/thinking), so it gets the same
     // 'high' pin and the same reasoning+answer headroom.

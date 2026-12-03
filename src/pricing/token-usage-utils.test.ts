@@ -220,9 +220,9 @@ describe('Token Usage Utils', () => {
             });
 
             it('ignores peak windows for models without peakPricing', () => {
-                const pricing = MODEL_PRICING['glm-5.3'];
+                const pricing = MODEL_PRICING['glm-5.4'];
                 expect(pricing.peakPricing).toBeUndefined();
-                const peak = calculateCost('glm-5.3', 1_000_000, 0, { timestamp: at(2) });
+                const peak = calculateCost('glm-5.4', 1_000_000, 0, { timestamp: at(2) });
                 expect(peak).toBeCloseTo(pricing.inputPrice, 5);
             });
         });
@@ -241,7 +241,7 @@ describe('Token Usage Utils', () => {
 
             // A model with no peak-valley pricing: this test is about extraction, and
             // extractUsageAndCalculateCost exposes no timestamp to pin a surcharge window with.
-            const result = extractUsageAndCalculateCost('glm-5.3', mockResponse);
+            const result = extractUsageAndCalculateCost('glm-5.4', mockResponse);
 
             expect(result).not.toBeNull();
             expect(result!.usage).toEqual({
@@ -251,7 +251,7 @@ describe('Token Usage Utils', () => {
                 cacheHitTokens: 200000
             });
 
-            const pricing = MODEL_PRICING['glm-5.3'];
+            const pricing = MODEL_PRICING['glm-5.4'];
             // Verify cost calculation: 800K uncached + 200K cached + 500K output
             const expectedCost =
                 (800_000 * pricing.inputPrice) / 1_000_000 +

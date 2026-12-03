@@ -9,8 +9,8 @@ import { z } from 'zod';
 import { ZodSchemaConverter } from '../zod-schema-converter';
 import { parseAndValidateLlmJson } from '../json-response-parser';
 
-// Z.AI / GLM-5.3 agent. The API is OpenAI-compatible (https://api.z.ai/api/paas/v4/),
-// so we use the OpenAI SDK with a custom baseURL. GLM-5.3 rejects requests with
+// Z.AI / GLM-5.4 agent. The API is OpenAI-compatible (https://api.z.ai/api/paas/v4/),
+// so we use the OpenAI SDK with a custom baseURL. GLM-5.4 rejects requests with
 // `thinking: { type: 'disabled' }` (reasoning is always on), so we always send 'enabled';
 // `enableThinking` only controls whether reasoning_content is surfaced to the game.
 // `reasoning_effort` comes from the catalog and must never be omitted: the server default
