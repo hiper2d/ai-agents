@@ -105,8 +105,11 @@ export const LLM_CONSTANTS = {
     // pattern, so future repoints don't orphan persisted ids.
     QWEN_MAX: 'qwen-max',
     QWEN_FLASH: 'qwen-flash',
-    // MiniMax. Single M3 entry; stable id without the version for the same repoint reason.
+    // MiniMax. Stable ids without the version for the same repoint reason. `minimax` is the
+    // small, cheap slot (M3.1 Flash; it was the only MiniMax entry until 2026-12-03 and keeps
+    // the bare id so persisted games do not move); `minimax-flagship` is the large model (M4).
     MINIMAX: 'minimax',
+    MINIMAX_FLAGSHIP: 'minimax-flagship',
     // Meta Model API (api.meta.ai). Muse Spark; version-free id so a 1.3 → 1.4 repoint is entry-only.
     MUSE_SPARK: 'muse-spark',
     // Muse Wonder, Meta's larger model above Spark (added 2026-10-13); same version-free pattern.
@@ -648,6 +651,25 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
         tags: ['cheap'],
     },
 
+    // MiniMax M4 (added 2026-12-03 as its own slot next to M3.1 Flash): MiniMax's flagship,
+    // $0.80/$3.10, 1M context, 256K max output. Same contract as M3.1 Flash on the
+    // text-chat-openai reference (2026-12-03): always thinks (`thinking: disabled` → 400),
+    // `reasoning_effort` low|medium|high|xhigh|max with provider default max (so it is pinned),
+    // `reasoning_split: false` rejected, temperature and top_p fixed (1 / 0.95, "any value
+    // passed has no effect"), no `response_format`. MiniMax-M3 moved to "Legacy Models" on the
+    // pricing page the same day.
+    // Live 2026-12-03 on the pay-as-you-go key, a 4k-token game prompt with a JSON reply, four
+    // calls per effort: low 1.3-2.6s, medium 1.6-2.8s, high 1.9-3.2s; 24-141 reasoning tokens a
+    // turn at every level, so the dial barely moves a short turn. Pinned medium like Flash.
+    // No speed tag until it has 100 production turns (see the grading above).
+    [LLM_CONSTANTS.MINIMAX_FLAGSHIP]: {
+        displayName: 'MiniMax M4',
+        modelApiName: 'MiniMax-M4',
+        apiKeyName: API_KEY_CONSTANTS.MINIMAX,
+        hasThinking: true,
+        reasoningEffort: 'medium',
+    },
+
     // Meta Muse Spark 1.3 (added 2026-09-12) on Meta's own Model API — Standard tier, i.e.
     // the private model id (the `-contributor` id is a quarter of the price but Meta trains
     // on the prompts). Always-on reasoning with an effort dial (minimal … max, "none" is
@@ -1057,6 +1079,16 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
         inputPrice: 0.15,
         outputPrice: 0.60,
         cacheHitPrice: 0.015
+    },
+
+    // MiniMax M4. Rates from platform.minimax.io/docs/guides/pricing-paygo (2026-12-03, USD):
+    // one tier across the 1M window, cache read $0.05, no write fee listed. Caching is automatic
+    // as on Flash (the 2026-12-03 probe read 4,040-4,072 of 4,073 input tokens from cache on the
+    // second call).
+    [SupportedAiModels[LLM_CONSTANTS.MINIMAX_FLAGSHIP].modelApiName]: {
+        inputPrice: 0.80,
+        outputPrice: 3.10,
+        cacheHitPrice: 0.05
     },
 
     // Meta Muse Spark 1.3, Standard tier. Rates from ai.developer.meta.com/docs/pricing-rate-limits

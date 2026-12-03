@@ -9,7 +9,8 @@ import { z } from 'zod';
 import { ZodSchemaConverter } from '../zod-schema-converter';
 import { parseAndValidateLlmJson } from '../json-response-parser';
 
-// MiniMax M-series agent (M3.1 Flash since 2026-10-27, M3 before). The API is OpenAI-compatible
+// MiniMax M-series agent (M3.1 Flash since 2026-10-27, M3 before; M4 since 2026-12-03, same
+// contract as M3.1 Flash). The API is OpenAI-compatible
 // (https://api.minimax.io/v1), so we use the OpenAI SDK with a custom baseURL. `thinking` is
 // `{type: 'adaptive'}` by default; `{type: 'disabled'}` turned M3 off and is a 400 on M3.1 Flash,
 // which always thinks. M3.1 Flash is the first MiniMax model with `reasoning_effort`

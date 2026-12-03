@@ -80,8 +80,9 @@ export class AgentFactory {
             case LLM_CONSTANTS.QWEN_FLASH:
                 return new QwenAgent(name, instruction, model.modelApiName, key, model.temperature!, shouldEnableThinking);
 
-            // MiniMax M3.1 Flash — always-on adaptive thinking, effort from the catalog
+            // MiniMax M3.1 Flash and M4 — always-on adaptive thinking, effort from the catalog
             case LLM_CONSTANTS.MINIMAX:
+            case LLM_CONSTANTS.MINIMAX_FLAGSHIP:
                 return new MiniMaxAgent(name, instruction, model.modelApiName, key, model.temperature!, shouldEnableThinking);
 
             // Meta Muse Spark — Responses API with encrypted reasoning replay, effort from the catalog
