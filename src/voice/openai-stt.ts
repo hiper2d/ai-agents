@@ -5,7 +5,7 @@ export interface OpenAiSttOptions {
     language?: string;
     prompt?: string;
     temperature?: number;
-    /** Whisper detects the container format from the extension. */
+    /** The API detects the container format from the extension. */
     fileName?: string;
     mimeType?: string;
 }
@@ -15,7 +15,12 @@ export interface OpenAiSttResult {
     durationSeconds: number;
 }
 
-/** Core Whisper call: audio + API key in, transcript + duration out. */
+/**
+ * Core OpenAI transcription call: audio + API key in, transcript + duration out.
+ * gpt-transcribe since 0.47.0 (whisper-1 shuts down 2027-02-26). It rejects
+ * `verbose_json` ("Use 'json' or 'text'", probed 2026-12-08), so the duration comes
+ * from `usage.seconds` (`{type: 'duration', seconds}`), which is what it bills on.
+ */
 export async function transcribeWithOpenAi(
     audioBuffer: ArrayBuffer,
     apiKey: string,
@@ -30,18 +35,10 @@ export async function transcribeWithOpenAi(
         language: options.language || 'en',
         prompt: options.prompt,
         temperature: options.temperature || 0,
-        response_format: 'verbose_json',
+        response_format: 'json',
     });
 
-    const explicitDuration = Number(transcription?.duration) || 0;
-    const segments: any[] = Array.isArray(transcription?.segments) ? transcription.segments : [];
-    const segmentsDuration = segments.reduce((max: number, segment: any) => {
-        const end = Number(segment?.end);
-        return end > max ? end : max;
-    }, 0);
-    const text = typeof transcription?.text === 'string'
-        ? transcription.text
-        : segments.map((segment: any) => segment?.text || '').join(' ');
-
-    return { text: text.trim(), durationSeconds: explicitDuration || segmentsDuration };
+    const durationSeconds = transcription?.usage?.type === 'duration' ? Number(transcription.usage.seconds) || 0 : 0;
+    const text = typeof transcription?.text === 'string' ? transcription.text : '';
+    return { text: text.trim(), durationSeconds };
 }

@@ -30,10 +30,13 @@ describe('pcmToWav', () => {
 });
 
 describe('voice pricing', () => {
-    it('OpenAI: per character and per minute, rounded to micro-dollars', () => {
-        expect(calculateOpenAiTtsCost(1_000_000)).toBe(15);
-        expect(calculateOpenAiTtsCost(0)).toBe(0);
-        expect(calculateOpenAiSttCost(60)).toBe(0.006);
+    it('OpenAI: speech per token (text in, text and audio out), transcription per minute', () => {
+        expect(calculateOpenAiTtsCost({ inputTokens: 0, textOutputTokens: 0, audioOutputTokens: 1_000_000 })).toBe(20);
+        expect(calculateOpenAiTtsCost({ inputTokens: 1_000_000, textOutputTokens: 1_000_000, audioOutputTokens: 0 })).toBe(3);
+        // A probe line from 2026-12-08: 64 in, 49 text + 127 audio out.
+        expect(calculateOpenAiTtsCost({ inputTokens: 64, textOutputTokens: 49, audioOutputTokens: 127 })).toBe(0.002696);
+        expect(calculateOpenAiTtsCost({ inputTokens: -1, textOutputTokens: NaN, audioOutputTokens: 0 })).toBe(0);
+        expect(calculateOpenAiSttCost(60)).toBe(0.0045);
         expect(calculateOpenAiSttCost(-1)).toBe(0);
     });
 

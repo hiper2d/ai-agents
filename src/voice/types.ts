@@ -11,22 +11,22 @@ export type VoiceProvider = 'openai' | 'google';
 
 export interface SpeechRequest {
     text: string;
-    /** A voice id of this provider's set (e.g. OpenAI "onyx", Gemini "Kore"). */
+    /** A voice id of this provider's set (e.g. OpenAI "cedar", Gemini "Kore"). */
     voice: string;
     /** Delivery direction: a short adverb ("mysteriously") or a longer sentence. */
     voiceStyle?: string;
 }
 
 export interface SpeechUsage {
-    /** OpenAI bills speech per input character. */
+    /** Before 0.47.0 OpenAI billed speech per input character; no longer set. */
     characters?: number;
-    /** Gemini bills speech per token: text prompt in, audio out. */
+    /** Speech is billed per token: text prompt in, audio (and for OpenAI text/reasoning) out. */
     inputTokens?: number;
     outputTokens?: number;
 }
 
 export interface SpeechResult {
-    /** WAV audio (24 kHz mono 16-bit from Gemini; OpenAI's default WAV). */
+    /** WAV audio, 24 kHz mono 16-bit from both providers. */
     audio: ArrayBuffer;
     costUSD: number;
     usage: SpeechUsage;
@@ -38,14 +38,14 @@ export interface TranscriptionRequest {
     audio: ArrayBuffer;
     /** Container of the recording, e.g. "audio/webm" (browser MediaRecorder) or "audio/wav". */
     mimeType?: string;
-    /** Whisper reads the container from the file name's extension. */
+    /** OpenAI reads the container from the file name's extension. */
     fileName?: string;
     language?: string;
     prompt?: string;
 }
 
 export interface TranscriptionUsage {
-    /** Whisper bills per minute of audio. */
+    /** OpenAI bills transcription per minute of audio. */
     audioSeconds?: number;
     /** Gemini bills per token: audio in (~25/s), text out. */
     inputTokens?: number;

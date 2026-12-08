@@ -9,5 +9,5 @@ export default defineConfig({
     target: 'es2022',
     // Every provider SDK and zod stay external: consumers install them (zod is a peer on
     // purpose — ZodSchemaConverter reads `_def`, and two zod copies would break that).
-    external: ['@anthropic-ai/sdk', '@google/genai', '@mistralai/mistralai', 'openai', 'zod', 'zod-to-json-schema'],
+    external: ['@anthropic-ai/sdk', '@google/genai', '@mistralai/mistralai', 'openai', 'ws', 'zod', 'zod-to-json-schema'],
 });

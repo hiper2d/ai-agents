@@ -9,14 +9,24 @@ function roundUSD(value: number): number {
     return parseFloat((value || 0).toFixed(6));
 }
 
-/** OpenAI TTS: USD for `characterCount` input characters. */
-export function calculateOpenAiTtsCost(characterCount: number): number {
-    const rate = VOICE_MODEL_PRICING[VOICE_MODEL_CONSTANTS.OPENAI_TTS]?.pricePerMillionCharacters ?? 0;
-    if (!characterCount || characterCount <= 0 || rate <= 0) return 0;
-    return roundUSD((characterCount / 1_000_000) * rate);
+export interface OpenAiSpeechUsage {
+    inputTokens: number;
+    textOutputTokens: number;
+    audioOutputTokens: number;
 }
 
-/** Whisper: USD for `durationSeconds` of audio. */
+/** OpenAI speech (Realtime): text prompt in, text/reasoning and audio tokens out. */
+export function calculateOpenAiTtsCost(usage: OpenAiSpeechUsage): number {
+    const p = VOICE_MODEL_PRICING[VOICE_MODEL_CONSTANTS.OPENAI_TTS] ?? {};
+    const tokens = (n: number) => Math.max(0, n || 0) / 1_000_000;
+    return roundUSD(
+        tokens(usage.inputTokens) * (p.textInputPricePerM ?? 0)
+        + tokens(usage.textOutputTokens) * (p.textOutputPricePerM ?? 0)
+        + tokens(usage.audioOutputTokens) * (p.audioOutputPricePerM ?? 0),
+    );
+}
+
+/** OpenAI transcription: USD for `durationSeconds` of audio. */
 export function calculateOpenAiSttCost(durationSeconds: number): number {
     const rate = VOICE_MODEL_PRICING[VOICE_MODEL_CONSTANTS.OPENAI_STT]?.pricePerMinute ?? 0;
     if (!durationSeconds || durationSeconds <= 0 || rate <= 0) return 0;
