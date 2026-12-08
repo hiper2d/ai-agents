@@ -209,7 +209,7 @@ describe('generateImage', () => {
         expect(error).toBeInstanceOf(ImageRefusalError);
         expect(error.code).toContain('image_prohibited_content');
         expect(error.reason).toBe('Prohibited content guidelines blocked image generation.');
-        expect(error.message).toBe('gemini-nano-banana-2.1 declined to draw the image (image_prohibited_content): Prohibited content guidelines blocked image generation.');
+        expect(error.message).toBe('gemini-nano-banana-3 declined to draw the image (image_prohibited_content): Prohibited content guidelines blocked image generation.');
     });
 
     it('turns the HTTP 400 "blocked" body (the shape seen in production) into an ImageRefusalError without the policy link', async () => {
@@ -222,7 +222,7 @@ describe('generateImage', () => {
         expect(isImageRefusalError(error)).toBe(true);
         expect(error.code).toBe('http_400');
         expect(error.reason).toBe('Image generation blocked due to safety violations. Please modify your input and retry.');
-        expect(error.message).toBe('gemini-nano-banana-2.1 declined to draw the image (http_400): Image generation blocked due to safety violations. Please modify your input and retry.');
+        expect(error.message).toBe('gemini-nano-banana-3 declined to draw the image (http_400): Image generation blocked due to safety violations. Please modify your input and retry.');
 
         const prohibited = jest.fn(async () => ({ ok: false, status: 400, text: async () => JSON.stringify({ error: { message: 'Request blocked due to prohibited content guidelines. Please modify your input and retry.' } }) })) as any;
         expect(isImageRefusalError(await generateImage('key', 'p', '1:1', { fetchImpl: prohibited }).catch(e => e))).toBe(true);

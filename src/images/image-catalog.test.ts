@@ -3,8 +3,8 @@ import { calculateImageCost, DEFAULT_IMAGE_MODEL, IMAGE_MODEL_CONSTANTS, IMAGE_M
 /** Pins the per-image prices from ai.google.dev/gemini-api/docs/pricing (read 2026-10-20). */
 describe('image catalog pricing', () => {
     it('defaults to Nano Banana 2.1', () => {
-        expect(DEFAULT_IMAGE_MODEL).toBe('gemini-nano-banana-2.1');
-        expect(Object.keys(IMAGE_MODEL_PRICING).sort()).toEqual(['gemini-3.1-flash-image', 'gemini-nano-banana-2.1']);
+        expect(DEFAULT_IMAGE_MODEL).toBe('gemini-nano-banana-3');
+        expect(Object.keys(IMAGE_MODEL_PRICING).sort()).toEqual(['gemini-3.1-flash-image', 'gemini-nano-banana-2.1', 'gemini-nano-banana-3']);
     });
 
     it.each([

@@ -9,7 +9,7 @@ export interface GenerateImageOptions {
     references?: { label: string; jpeg: Buffer }[];
     imageSize?: '1K' | '2K' | '4K';
     model?: ImageModelId;
-    /** How much the model thinks before drawing (Nano Banana 2.1; `medium` is the API
+    /** How much the model thinks before drawing (Nano Banana 2.1 and 3; `medium` is the API
      * default). Thought tokens bill as text output, so `minimal` is the cheap draft mode. */
     thinkingLevel?: 'minimal' | 'medium' | 'high';
     /** Test seam / custom transport; defaults to the global fetch. */
