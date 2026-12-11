@@ -277,8 +277,8 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
     // OpenAI documents the default for Sol, Luna and the 5.6 family but never states Astra's.
     // Pinning it changes no behaviour today; it stops the default moving under us silently.
     [LLM_CONSTANTS.GPT_ASTRA]: {
-        displayName: 'GPT-6.2 Astra',
-        modelApiName: 'gpt-6.2-astra',
+        displayName: 'GPT-6.3 Astra',
+        modelApiName: 'gpt-6.3-astra',
         apiKeyName: API_KEY_CONSTANTS.OPENAI,
         reasoningEffort: 'medium',
         hasThinking: true,
@@ -299,6 +299,8 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
     // Astra → GPT-6.2 Astra and Sol → GPT-6.2 Sol on 2026-11-17 (both ids verified against
     // GET /v1/models; gpt-6-astra and gpt-6.1-sol are still served). Both no-param defaults
     // measure `medium`. Astra got 20% cheaper; Sol kept its price.
+    // Astra → GPT-6.3 Astra on 2026-12-11 (id verified against GET /v1/models; its no-param
+    // default effort measures `medium`). Priced exactly like 6.2 Astra.
     [LLM_CONSTANTS.GPT_SOL]: {
         displayName: 'GPT-6.2 Sol',
         modelApiName: 'gpt-6.2-sol',
@@ -843,6 +845,7 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
     // GPT-6.2 Astra (pricing page, read 2026-11-17, both Short and Long tabs): $8/$40 cache-hit
     // $0.40 short, $16/$60 cache-hit $0.80 long; cache writes $10/$20 (30m/12h), not modelled.
     // The cache hit is now 5% of input, like Sol and Terra (6 Astra was 10%).
+    // GPT-6.3 Astra (read 2026-12-11, Short and Long tabs) is priced exactly like 6.2 Astra.
     [SupportedAiModels[LLM_CONSTANTS.GPT_ASTRA].modelApiName]: {
         inputPrice: 8.000,
         outputPrice: 40.000,
