@@ -578,9 +578,13 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
     // pipeline 100s. It reasons (reasoning_tokens 80-500 a turn) but, like
     // Ultra, never returns reasoning_content, hence hasThinking: false. No orchestration
     // tokens observed on any call.
+    // 2026-12-15: Sakana moved the bare `fugu-max` alias to fugu-max-v2.0 ($1/$4.50, hits $0.10)
+    // while we still billed it at v1.0's $2/$6/$0.25; the slot now names the version so the
+    // model and its price change together. Probe the same day: effort still high|xhigh|max,
+    // a short reply 1.4-2.4s vs 5.9s on v1.0, 40-160 reasoning tokens vs ~390.
     [LLM_CONSTANTS.FUGU_MAX]: {
-        displayName: 'Sakana Fugu Max',
-        modelApiName: 'fugu-max',
+        displayName: 'Sakana Fugu Max 2',
+        modelApiName: 'fugu-max-v2.0',
         apiKeyName: API_KEY_CONSTANTS.FUGU,
         hasThinking: false,
         reasoningEffort: 'high',
@@ -1049,11 +1053,11 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
     // and `fugu-ultra` (removed 0.19.1) have no entries. Any "orchestration" tokens reported in
     // prompt_tokens_details / completion_tokens_details bill at these same rates — FuguAgent
     // folds them into the token counts before pricing.
-    // fugu-max: flat rates, no context tiers.
+    // fugu-max-v2.0 (read 2026-12-15): flat rates, no context tiers. v1.0 was $2/$6/$0.25.
     [SupportedAiModels[LLM_CONSTANTS.FUGU_MAX].modelApiName]: {
-        inputPrice: 2.0,
-        outputPrice: 6.0,
-        cacheHitPrice: 0.25,
+        inputPrice: 1.0,
+        outputPrice: 4.5,
+        cacheHitPrice: 0.10,
     },
 
     // Qwen models. Rates from the official pricing page (qwencloud.com/pricing/api, read

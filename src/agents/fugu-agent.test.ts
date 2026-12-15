@@ -69,28 +69,28 @@ describe('FuguAgent request shape', () => {
 
 describe('Fugu usage accounting', () => {
   it('folds orchestration tokens into the billed input and output', () => {
-    const usage = extractFuguTokenUsage('fugu-max', { usage: ULTRA_USAGE })!;
+    const usage = extractFuguTokenUsage('fugu-max-v2.0', { usage: ULTRA_USAGE })!;
 
     expect(usage.inputTokens).toBe(3418 + 8956);
     expect(usage.outputTokens).toBe(840 + 2305);
     expect(usage.totalTokens).toBe(usage.inputTokens + usage.outputTokens);
     expect(usage.reasoningTokens).toBe(601);
-    // fugu-max rates: $2 in, $6 out per million, no cache hits.
-    expect(usage.costUSD).toBeCloseTo((12374 * 2 + 3145 * 6) / 1e6, 6);
+    // fugu-max-v2.0 rates: $1 in, $4.50 out per million, no cache hits.
+    expect(usage.costUSD).toBeCloseTo((12374 * 1 + 3145 * 4.5) / 1e6, 6);
   });
 
   it('bills orchestration cache hits at the cached rate', () => {
-    const usage = extractFuguTokenUsage('fugu-max', { usage: {
+    const usage = extractFuguTokenUsage('fugu-max-v2.0', { usage: {
       ...ULTRA_USAGE,
       prompt_tokens_details: { cached_tokens: 1000, orchestration_input_tokens: 8956, orchestration_input_cached_tokens: 4000 },
     } })!;
 
     expect(usage.cachedInputTokens).toBe(5000);
-    expect(usage.costUSD).toBeCloseTo(((12374 - 5000) * 2 + 5000 * 0.25 + 3145 * 6) / 1e6, 6);
+    expect(usage.costUSD).toBeCloseTo(((12374 - 5000) * 1 + 5000 * 0.10 + 3145 * 4.5) / 1e6, 6);
   });
 
   it('is a plain pass-through for fugu-max (no orchestration) and omits a zero reasoning count', () => {
-    const usage = extractFuguTokenUsage('fugu-max', { usage: {
+    const usage = extractFuguTokenUsage('fugu-max-v2.0', { usage: {
       prompt_tokens: 257, completion_tokens: 169, total_tokens: 426,
       prompt_tokens_details: { cached_tokens: 0, orchestration_input_tokens: 0, orchestration_input_cached_tokens: 0 },
       completion_tokens_details: { reasoning_tokens: 0, orchestration_output_tokens: 0 },
@@ -99,7 +99,7 @@ describe('Fugu usage accounting', () => {
     expect(usage.inputTokens).toBe(257);
     expect(usage.outputTokens).toBe(169);
     expect(usage).not.toHaveProperty('reasoningTokens');
-    expect(usage.costUSD).toBeCloseTo((257 * 2 + 169 * 6) / 1e6, 6);
+    expect(usage.costUSD).toBeCloseTo((257 * 1 + 169 * 4.5) / 1e6, 6);
   });
 
   it('the agent reports the folded usage from a live-shaped completion', async () => {
