@@ -581,12 +581,14 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
     // 2026-12-15: Sakana moved the bare `fugu-max` alias to fugu-max-v2.0 ($1/$4.50, hits $0.10)
     // while we still billed it at v1.0's $2/$6/$0.25; the slot now names the version so the
     // model and its price change together. Probe the same day: effort still high|xhigh|max,
-    // a short reply 1.4-2.4s vs 5.9s on v1.0, 40-160 reasoning tokens vs ~390.
+    // a short reply 1.4-2.4s vs 5.9s on v1.0, 40-160 reasoning tokens vs ~390. Unlike v1.0,
+    // v2.0 RETURNS reasoning_content (seen on the welcome and story calls of the app's live
+    // suite), so hasThinking is true since 0.49.1.
     [LLM_CONSTANTS.FUGU_MAX]: {
         displayName: 'Sakana Fugu Max 2',
         modelApiName: 'fugu-max-v2.0',
         apiKeyName: API_KEY_CONSTANTS.FUGU,
-        hasThinking: false,
+        hasThinking: true,
         reasoningEffort: 'high',
     },
 

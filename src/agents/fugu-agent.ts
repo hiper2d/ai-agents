@@ -14,8 +14,8 @@ import { parseAndValidateLlmJson } from '../json-response-parser';
 // high | xhigh | max (verified live 2026-09-20; anything else is a 400) and the SERVER DEFAULT
 // DIFFERS PER MODEL — xhigh for fugu-ultra, high for fugu-max — so the field is always sent
 // from the catalog pin (see the Fugu entries in catalog.ts for the measured latency and cost
-// per level). Reasoning is never surfaced: responses carry reasoning_tokens but no
-// reasoning_content (the field is still read in case that changes).
+// per level). fugu-max-v2.0 returns its reasoning in reasoning_content; v1.0 and Ultra
+// reported only reasoning_tokens.
 //
 // Usage: fugu-ultra reports its internal expert calls as "orchestration" tokens in
 // prompt_tokens_details / completion_tokens_details, OUTSIDE prompt_tokens / completion_tokens
