@@ -90,9 +90,10 @@ export const LLM_CONSTANTS = {
     GEMINI_NEON: 'gemini-neon',
     GEMINI_FLASH: 'gemini-flash',
     GEMINI_LITE: 'gemini-lite',
-    MISTRAL_SMALL: 'mistral-small',
-    // Version-free id (Large 3 used it until 2026-09-18; Large 4 took it over 2026-10-06).
-    MISTRAL_LARGE: 'mistral-large',
+    // Mistral 5 (since 0.50.0). The earlier ids `mistral-small` (Small 4) and `mistral-large`
+    // (Large 3, then Large 4) are retired: hosts map them onto these two.
+    MISTRAL_NANO: 'mistral-nano',
+    MISTRAL_FLASH: 'mistral-flash',
     GROK: 'grok',
     KIMI: 'kimi',
     // Kimi K3.1 Pro Highspeed: the same model served 2-3x faster at 2x the price (added
@@ -413,56 +414,46 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
         tags: ['very-slow'],
     },
 
-    // Mistral models. Two hybrid entries: reasoning is off by default on the API and switched on
-    // per request with `reasoning_effort` (see mistral-agent.ts); the trace comes back as a
-    // `thinking` content chunk and works with json_schema structured output (verified live
-    // 2026-09-18). Pinned to 'high' — the only level Mistral's docs describe ("full thinking
-    // chunk before the final answer"); Small is cheap enough that the extra tokens don't
-    // matter. Live 2026-09-18 (one short schema ask): 1.7s with a ~600-char trace.
+    // Mistral models: the Mistral 5 generation (lib 0.50.0, 2026-12-17). `mistral-5-nano` and
+    // `mistral-5-flash` appeared in the API's model list on 2026-12-17 with no announcement,
+    // no docs page and no release date ("billing_model_name": "mistral-5-0-nano-a" / "-flash-a"),
+    // and replaced Small 4 and Large 4 here on Alex's decision the same day (ids `mistral-small`
+    // and `mistral-large` are gone; hosts map them onto `mistral-nano` and `mistral-flash`).
+    // What the API says and a probe confirmed:
+    // - ALWAYS REASONING: `reasoning_effort` takes low|high|max only ("none" and "medium" are a
+    //   400); the trace comes back as a `thinking` content chunk as on Small 4 and works with
+    //   json_schema. So they are NOT hybrid (no x2.5 multiplier): the measured output already
+    //   holds the trace, as with MiniMax M3.1 Flash.
+    // - NO TEMPERATURE: any value but 1.0 is a 400 ("temperature is controlled by
+    //   reasoning_effort for this model; omit it or use 1.0"). MistralAgent sends none.
+    // - 1M context, vision.
+    // Pinned to 'low'. Probe 2026-12-17, a 3,000-token game prompt with the four-string turn
+    // schema, three turns per setting: Nano low 1.1-1.6s with 120-270 reasoning tokens, Flash
+    // low 1.0-1.2s with 120-140; at 'high' 1.3-2.4s with 260-640; Small 4 at 'high' 2.7-4.0s
+    // with 170-310. Every answer was valid JSON and left the unused fields empty (Small 4
+    // filled a vote target nobody asked for). The prompt cache hit on 5 of 12 calls.
+    // No speed tag until each has 100 production turns.
     //
-    // Mistral Medium 3.5 (`mistral-medium-3-5`, $1.5/$7.5, $0.15 cached) was removed in 0.21.0
-    // (2026-10-10): too slow and too expensive at the only reasoning level it takes (high|none).
-    // Production 2026-10-03..10: p50 15.9s, p90 35.1s, $0.036 a request (2x Gemini 3.1 Pro,
-    // 19x Small; reasoning spiked to 15-24k tokens), ~6% of calls failed (60s timeouts, empty
-    // replies, empty JSON), and a 15-player story pipeline took 277s. Wait for Medium 4.
-    //
-    // Mistral Large 3 and Magistral Medium 1.2 were dropped 2026-09-18. Large 3 was retired by
-    // Mistral on 2026-08-31 (the `-latest` alias still answered, but its capabilities say
-    // reasoning: false and `reasoning_effort` is a 400 on it). Magistral was retired 2026-07-31
-    // and `magistral-medium-latest` is now literally an alias of Medium 3.5 — the model list
-    // returns `mistral-medium-3-5`, `mistral-medium-3`, `mistral-medium-latest` and
-    // `magistral-medium-latest` as one entry — so Magistral seats had silently become Medium
-    // seats already. Consumers map both retired ids onto Small (Medium itself is gone since 0.21.0).
-    //
-    // Mistral Large 4 (`mistral-large-4`, released 2026-10-06 in public preview) was added in
-    // 0.19.0 and removed in 0.19.1 the next day: at launch a realistic day-2 vote took 25-154s
-    // (half past the 60s timeout) and the story batches finished ~100s apart. Re-tested
-    // 2026-10-30 on the same requests and RE-ADDED in 0.31.0: 19 day-2 votes ran 6-25s (median
-    // ~14s, no timeouts, 760-3,100 output tokens, $0.002-0.011 each) and the 15-character story
-    // pipeline 114-118s — the launch-week slowness was serving load, since `high` is fast now
-    // too. Two things still hold: Mistral serves our parallel sheet batches one at a time
-    // (~22-25s each, finishing 22/50/77/99s), so story time scales with the lobby; and the
-    // model reasons when the field is omitted. The API now takes low|medium|high on Large 4
-    // (the 400 for `none` lists exactly those; Small still takes only high|none); the level
-    // barely moved latency or trace size (4-12k chars at every level), so it stays on the
-    // documented 'high' default. Model list: 1M context. Tagged `slow`: prod p90 27.8s (2026-11-03).
-    [LLM_CONSTANTS.MISTRAL_LARGE]: {
-        displayName: 'Mistral Large 4',
-        // `mistral-large-latest` still points at Large 3 (no reasoning); use the explicit id.
-        modelApiName: 'mistral-large-4',
+    // History. Small 4 (`mistral-small-latest`, $0.15/$0.60) and Large 4 (`mistral-large-4`,
+    // $0.70/$2.10, prod p90 27.8s, tagged slow) were the entries from 2026-09-18 and 2026-10-30
+    // until 0.50.0, both pinned to 'high' (Small took only high|none). Medium 3.5 was removed
+    // in 0.21.0 (p50 15.9s, $0.036 a request, ~6% failures); Large 3 and Magistral Medium 1.2
+    // were dropped 2026-09-18 (retired by Mistral).
+    [LLM_CONSTANTS.MISTRAL_FLASH]: {
+        displayName: 'Mistral 5 Flash',
+        modelApiName: 'mistral-5-flash',
         apiKeyName: API_KEY_CONSTANTS.MISTRAL,
         hasThinking: true,
-        reasoningEffort: 'high',
-        tags: ['slow'],
+        reasoningEffort: 'low',
+        tags: ['cheap'],
     },
-    [LLM_CONSTANTS.MISTRAL_SMALL]: {
-        displayName: 'Mistral 4 Small',
-        // Resolves to mistral-small-2603 (Small 4), which also carries the magistral-small alias.
-        modelApiName: 'mistral-small-latest',
+    [LLM_CONSTANTS.MISTRAL_NANO]: {
+        displayName: 'Mistral 5 Nano',
+        modelApiName: 'mistral-5-nano',
         apiKeyName: API_KEY_CONSTANTS.MISTRAL,
         hasThinking: true,
-        reasoningEffort: 'high',
-        tags: ['fast', 'cheap'],
+        reasoningEffort: 'low',
+        tags: ['cheap'],
     },
 
     // Kimi models. Always-reasoning entries: K3-series models reason by default and the only way
@@ -1020,21 +1011,20 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
         cacheHitPrice: 0.025
     },
 
-    // Mistral models (mistral.ai/pricing/api, verified 2026-09-18). Cached tokens bill at 10% of
-    // the input price (documented on the prompt_cache_key param; no per-model cached prices
-    // published). Reasoning tokens are counted inside completion_tokens — no separate
-    // reasoning_tokens field — so the output rate already covers the trace.
-    [SupportedAiModels[LLM_CONSTANTS.MISTRAL_SMALL].modelApiName]: {
-        inputPrice: 0.15,
-        outputPrice: 0.6,
-        cacheHitPrice: 0.015
+    // Mistral 5 Nano and Flash. UNCONFIRMED PRICES: Mistral had published none on 2026-12-17.
+    // OpenRouter listed $0.0525/$0.15 and $0.105/$0.30 that day (its other Mistral prices
+    // equal Mistral's own); those are recorded as they are until mistral.ai/pricing lists the
+    // models. Cached tokens at 10% of input, Mistral's documented rule (prompt_cache_key).
+    // Reasoning tokens are counted inside completion_tokens, so the output rate covers the trace.
+    [SupportedAiModels[LLM_CONSTANTS.MISTRAL_NANO].modelApiName]: {
+        inputPrice: 0.0525,
+        outputPrice: 0.15,
+        cacheHitPrice: 0.00525
     },
-    // Large 4: docs.mistral.ai/models/mistral-large-4-0, read 2026-10-30 ($0.70 / $0.07 cached /
-    // $2.10). The $0.68/$2.09 recorded in 0.19.0 was the two-week launch discount.
-    [SupportedAiModels[LLM_CONSTANTS.MISTRAL_LARGE].modelApiName]: {
-        inputPrice: 0.70,
-        outputPrice: 2.10,
-        cacheHitPrice: 0.07
+    [SupportedAiModels[LLM_CONSTANTS.MISTRAL_FLASH].modelApiName]: {
+        inputPrice: 0.105,
+        outputPrice: 0.30,
+        cacheHitPrice: 0.0105
     },
 
     // Grok models. Cached price is per-model on xAI (not a uniform ratio):
@@ -1136,10 +1126,8 @@ const HYBRID_THINKING_API_NAMES = new Set([
     SupportedAiModels[LLM_CONSTANTS.QWEN_MAX].modelApiName,
     SupportedAiModels[LLM_CONSTANTS.QWEN_FLASH].modelApiName,
     // MiniMax left the set 2026-10-27: M3.1 Flash cannot turn thinking off (M3 could).
-    // Mistral reasons only when asked (`reasoning_effort`), and we always ask — hybrid by the
-    // same definition as Qwen. Added 2026-09-18 when the Mistral entries went thinking-on.
-    SupportedAiModels[LLM_CONSTANTS.MISTRAL_SMALL].modelApiName,
-    SupportedAiModels[LLM_CONSTANTS.MISTRAL_LARGE].modelApiName,
+    // Mistral left the set 2026-12-17: Mistral 5 Nano and Flash cannot turn reasoning off
+    // (Small 4 and Large 4 were in it from 2026-09-18).
 ]);
 
 /** True for hybrid thinking-only models — the ones whose effective output price is a known

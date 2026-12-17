@@ -40,8 +40,9 @@ export class MistralAgent extends AbstractAgent {
     private get defaultParams(): Omit<Parameters<Mistral['chat']['complete']>[0], 'messages'> {
         return {
             model: this.model,
+            // No `temperature`: Mistral 5 rejects any value but 1.0 ("temperature is controlled
+            // by reasoning_effort for this model; omit it or use 1.0", live 2026-12-17).
             maxTokens: this.maxOutputTokens,
-            temperature: this.temperature,
         };
     }
 
@@ -67,7 +68,8 @@ export class MistralAgent extends AbstractAgent {
         enableThinking: boolean = false,
         agentLoggingConfig: AgentLoggingConfig = DEFAULT_LOGGING_CONFIG.agents
     ) {
-        super(name, instruction, model, 0.7, enableThinking, agentLoggingConfig);
+        // The temperature is carried for the base constructor only; it is never sent.
+        super(name, instruction, model, 1, enableThinking, agentLoggingConfig);
 
         // Two request params SDK 1.x has no typed field for (its outbound zod schema strips
         // unknown keys), injected into the wire body via the beforeRequest hook instead:

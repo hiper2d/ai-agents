@@ -29,6 +29,9 @@ import type { ReasoningEffort } from './catalog';
  *   high: a lower request on Large clamps up rather than risk a 400 on Small. Reasoning is OFF
  *   on Small unless the field is sent ("none" = "don't reason", which an agent expresses by
  *   omitting the field); Large reasons even when the field is omitted.
+ * - Mistral 5 Nano / Flash (the only Mistral entries since 0.50.0; model list and live 400s,
+ *   2026-12-17): low|high|max. "none" and "medium" are a 400, so reasoning cannot be turned
+ *   off, and the notes above about Small 4 and Large 4 are history.
  * - xAI Grok 4.7 (docs.x.ai/developers/model-capabilities/text/reasoning, 2026-09-22):
  *   low|medium|high|xhigh, default high, sent on the Responses API as `reasoning: {effort}`.
  *   Chat Completions has no equivalent. Grok 4.6 and earlier had no knob at all.
@@ -51,7 +54,7 @@ export type GlmReasoningEffort = 'low' | 'high' | 'max';
 export type DeepSeekReasoningEffort = 'low' | 'high' | 'max';
 export type FuguReasoningEffort = 'high' | 'xhigh' | 'max';
 export type MetaReasoningEffort = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
-export type MistralReasoningEffort = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+export type MistralReasoningEffort = 'low' | 'high' | 'max';
 export type XaiReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh';
 export type KimiReasoningEffort = 'low' | 'high' | 'max';
 export type MiniMaxReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
@@ -66,7 +69,7 @@ export const GLM_REASONING_EFFORTS: readonly GlmReasoningEffort[] = ['low', 'hig
 export const DEEPSEEK_REASONING_EFFORTS: readonly DeepSeekReasoningEffort[] = ['low', 'high', 'max'];
 export const FUGU_REASONING_EFFORTS: readonly FuguReasoningEffort[] = ['high', 'xhigh', 'max'];
 export const META_REASONING_EFFORTS: readonly MetaReasoningEffort[] = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
-export const MISTRAL_REASONING_EFFORTS: readonly MistralReasoningEffort[] = ['high'];
+export const MISTRAL_REASONING_EFFORTS: readonly MistralReasoningEffort[] = ['low', 'high', 'max'];
 export const XAI_REASONING_EFFORTS: readonly XaiReasoningEffort[] = ['low', 'medium', 'high', 'xhigh'];
 export const KIMI_REASONING_EFFORTS: readonly KimiReasoningEffort[] = ['low', 'high', 'max'];
 export const MINIMAX_REASONING_EFFORTS: readonly MiniMaxReasoningEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];

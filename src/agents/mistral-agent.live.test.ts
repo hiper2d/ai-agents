@@ -54,16 +54,16 @@ describe('MistralAgent live', () => {
             console.log(`ℹ️ ${modelType} schema ask: ${thinking.length} chars of thinking, ${tokenUsage!.outputTokens} output tokens, ${tokenUsage!.durationMs}ms`);
         };
 
-        it('Mistral Small returns a typed reply with a reasoning trace', async () => {
-            await expectTypedReplyWithTrace(LLM_CONSTANTS.MISTRAL_SMALL);
+        it('Mistral 5 Nano returns a typed reply with a reasoning trace', async () => {
+            await expectTypedReplyWithTrace(LLM_CONSTANTS.MISTRAL_NANO);
         }, 60000);
 
-        it('Mistral Large returns a typed reply with a reasoning trace', async () => {
-            await expectTypedReplyWithTrace(LLM_CONSTANTS.MISTRAL_LARGE);
+        it('Mistral 5 Flash returns a typed reply with a reasoning trace', async () => {
+            await expectTypedReplyWithTrace(LLM_CONSTANTS.MISTRAL_FLASH);
         }, 60000);
 
         it('replays a stored trace on a prior assistant turn as thinking chunks', async () => {
-            const agent = createAgent('Mira', LLM_CONSTANTS.MISTRAL_SMALL);
+            const agent = createAgent('Mira', LLM_CONSTANTS.MISTRAL_NANO);
             const history = sampleHistory();
             // First turn: capture a real trace.
             const [, firstThinking] = await agent.askWithZodSchema(ReplySchema, history.slice(0, 1));
@@ -81,8 +81,8 @@ describe('MistralAgent live', () => {
             expect(tokenUsage!.costUSD).toBeGreaterThan(0);
         }, 90000);
 
-        it('Mistral Small generates an 8-character scene with reasoning on', async () => {
-            const agent = createAgent('Narrator', LLM_CONSTANTS.MISTRAL_SMALL);
+        it('Mistral 5 Nano generates an 8-character scene with reasoning on', async () => {
+            const agent = createAgent('Narrator', LLM_CONSTANTS.MISTRAL_NANO);
             agent.maxOutputTokens = 16384;
             const [scene, thinking, tokenUsage] = await agent.askWithZodSchema(SceneSchema, SCENE_REQUEST);
 
@@ -93,8 +93,8 @@ describe('MistralAgent live', () => {
     });
 
     describeLive('askText against the real API', () => {
-        it('Mistral Small returns plain text from its [thinking, text] content array', async () => {
-            const agent = createAgent('Mira', LLM_CONSTANTS.MISTRAL_SMALL);
+        it('Mistral 5 Nano returns plain text from its [thinking, text] content array', async () => {
+            const agent = createAgent('Mira', LLM_CONSTANTS.MISTRAL_NANO);
             const [reply, thinking, tokenUsage] = await agent.askText([
                 { role: 'user', content: 'Introduce yourself to the party in two sentences.' },
             ]);
@@ -108,7 +108,7 @@ describe('MistralAgent live', () => {
     });
 
     describe('error handling', () => {
-        const small = SupportedAiModels[LLM_CONSTANTS.MISTRAL_SMALL].modelApiName;
+        const small = SupportedAiModels[LLM_CONSTANTS.MISTRAL_NANO].modelApiName;
         const ping: AIMessage[] = [{ role: 'user', content: 'Test message' }];
 
         it('wraps API errors in the agent error, not a schema error', async () => {
@@ -118,14 +118,14 @@ describe('MistralAgent live', () => {
         }, 30000);
 
         it('rejects a response with no choices', async () => {
-            const agent = createAgent('Mira', LLM_CONSTANTS.MISTRAL_SMALL);
+            const agent = createAgent('Mira', LLM_CONSTANTS.MISTRAL_NANO);
             (agent as any).client.chat.complete = jest.fn().mockResolvedValue({ choices: [] });
             await expect(agent.askWithZodSchema(ReplySchema, ping))
                 .rejects.toThrow('Empty or undefined response from Mistral API');
         });
 
         it('rejects a choice with no content', async () => {
-            const agent = createAgent('Mira', LLM_CONSTANTS.MISTRAL_SMALL);
+            const agent = createAgent('Mira', LLM_CONSTANTS.MISTRAL_NANO);
             (agent as any).client.chat.complete = jest.fn().mockResolvedValue({ choices: [{ message: {} }] });
             await expect(agent.askWithZodSchema(ReplySchema, ping))
                 // Since 0.30.0 a missing body is a ModelInvalidResponseError (the one kind the
@@ -135,22 +135,22 @@ describe('MistralAgent live', () => {
     });
 
     describe('catalog', () => {
-        it('Mistral Small: $0.15 in / $0.6 out per 1M', () => {
-            const apiName = SupportedAiModels[LLM_CONSTANTS.MISTRAL_SMALL].modelApiName;
-            expect(calculateModelCost(apiName, 1_000_000, 1_000_000)).toBeCloseTo(0.75, 2);
+        it('Mistral 5 Nano: $0.0525 in / $0.15 out per 1M (unconfirmed)', () => {
+            const apiName = SupportedAiModels[LLM_CONSTANTS.MISTRAL_NANO].modelApiName;
+            expect(calculateModelCost(apiName, 1_000_000, 1_000_000)).toBeCloseTo(0.2025, 4);
         });
 
-        it('Mistral Large: $0.70 in / $2.10 out per 1M', () => {
-            const apiName = SupportedAiModels[LLM_CONSTANTS.MISTRAL_LARGE].modelApiName;
-            expect(calculateModelCost(apiName, 1_000_000, 1_000_000)).toBeCloseTo(2.80, 2);
+        it('Mistral 5 Flash: $0.105 in / $0.30 out per 1M (unconfirmed)', () => {
+            const apiName = SupportedAiModels[LLM_CONSTANTS.MISTRAL_FLASH].modelApiName;
+            expect(calculateModelCost(apiName, 1_000_000, 1_000_000)).toBeCloseTo(0.405, 4);
         });
 
-        it('every entry is a hybrid thinking model pinned to high effort', () => {
-            for (const id of [LLM_CONSTANTS.MISTRAL_LARGE, LLM_CONSTANTS.MISTRAL_SMALL]) {
+        it('every entry always reasons, pinned to low effort, and is not hybrid', () => {
+            for (const id of [LLM_CONSTANTS.MISTRAL_FLASH, LLM_CONSTANTS.MISTRAL_NANO]) {
                 const config = SupportedAiModels[id];
                 expect(config.hasThinking).toBe(true);
-                expect(config.reasoningEffort).toBe('high');
-                expect(isHybridThinkingModel(config.modelApiName)).toBe(true);
+                expect(config.reasoningEffort).toBe('low');
+                expect(isHybridThinkingModel(config.modelApiName)).toBe(false);
             }
         });
     });

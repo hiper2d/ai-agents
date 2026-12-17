@@ -58,8 +58,8 @@ export class AgentFactory {
                 return new DeepSeekV2Agent(name, instruction, model.modelApiName, key, model.temperature ?? 0, shouldEnableThinking);
 
             // Mistral models
-            case LLM_CONSTANTS.MISTRAL_LARGE:
-            case LLM_CONSTANTS.MISTRAL_SMALL:
+            case LLM_CONSTANTS.MISTRAL_FLASH:
+            case LLM_CONSTANTS.MISTRAL_NANO:
                 return new MistralAgent(name, instruction, model.modelApiName, key, shouldEnableThinking);
             case LLM_CONSTANTS.KIMI:
             case LLM_CONSTANTS.KIMI_HIGHSPEED:
