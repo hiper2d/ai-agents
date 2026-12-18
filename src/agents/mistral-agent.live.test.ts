@@ -135,14 +135,14 @@ describe('MistralAgent live', () => {
     });
 
     describe('catalog', () => {
-        it('Mistral 5 Nano: $0.0525 in / $0.15 out per 1M (unconfirmed)', () => {
+        it('Mistral 5 Nano: $0.105 in / $0.30 out per 1M', () => {
             const apiName = SupportedAiModels[LLM_CONSTANTS.MISTRAL_NANO].modelApiName;
-            expect(calculateModelCost(apiName, 1_000_000, 1_000_000)).toBeCloseTo(0.2025, 4);
+            expect(calculateModelCost(apiName, 1_000_000, 1_000_000)).toBeCloseTo(0.405, 4);
         });
 
-        it('Mistral 5 Flash: $0.105 in / $0.30 out per 1M (unconfirmed)', () => {
+        it('Mistral 5 Flash: $0.21 in / $0.60 out per 1M', () => {
             const apiName = SupportedAiModels[LLM_CONSTANTS.MISTRAL_FLASH].modelApiName;
-            expect(calculateModelCost(apiName, 1_000_000, 1_000_000)).toBeCloseTo(0.405, 4);
+            expect(calculateModelCost(apiName, 1_000_000, 1_000_000)).toBeCloseTo(0.81, 4);
         });
 
         it('every entry always reasons, pinned to low effort, and is not hybrid', () => {

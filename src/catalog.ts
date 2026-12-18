@@ -1011,20 +1011,21 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
         cacheHitPrice: 0.025
     },
 
-    // Mistral 5 Nano and Flash. UNCONFIRMED PRICES: Mistral had published none on 2026-12-17.
-    // OpenRouter listed $0.0525/$0.15 and $0.105/$0.30 that day (its other Mistral prices
-    // equal Mistral's own); those are recorded as they are until mistral.ai/pricing lists the
-    // models. Cached tokens at 10% of input, Mistral's documented rule (prompt_cache_key).
+    // Mistral 5 Nano and Flash: Mistral's own price table, read by Alex on 2026-12-18 (lib
+    // 0.50.1): Nano $0.105 in / $0.0125 cached / $0.30 out, Flash $0.21 / $0.025 / $0.60.
+    // Twice the OpenRouter numbers 0.50.0 carried for a day ($0.0525/$0.15 and $0.105/$0.30,
+    // entered while Mistral had published none). Cached input is about 12% of input here, not
+    // the flat 10% of the older Mistral models.
     // Reasoning tokens are counted inside completion_tokens, so the output rate covers the trace.
     [SupportedAiModels[LLM_CONSTANTS.MISTRAL_NANO].modelApiName]: {
-        inputPrice: 0.0525,
-        outputPrice: 0.15,
-        cacheHitPrice: 0.00525
-    },
-    [SupportedAiModels[LLM_CONSTANTS.MISTRAL_FLASH].modelApiName]: {
         inputPrice: 0.105,
         outputPrice: 0.30,
-        cacheHitPrice: 0.0105
+        cacheHitPrice: 0.0125
+    },
+    [SupportedAiModels[LLM_CONSTANTS.MISTRAL_FLASH].modelApiName]: {
+        inputPrice: 0.21,
+        outputPrice: 0.60,
+        cacheHitPrice: 0.025
     },
 
     // Grok models. Cached price is per-model on xAI (not a uniform ratio):
