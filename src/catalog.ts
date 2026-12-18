@@ -174,7 +174,7 @@ export interface ModelConfig {
     // agent clamps the value to the nearest level its API takes before sending. So a catalog
     // pin or a per-call override can use any level; prefer one the model natively supports
     // (Anthropic adaptive low|medium|high|xhigh|max, OpenAI minimal|low|medium|high|xhigh,
-    // Gemini 3.x minimal|low|medium|high — Neon and Hydrogen reject 'minimal' —, Fugu
+    // Gemini 3.x minimal|low|medium|high — Neon rejects 'minimal', Helium takes it —, Fugu
     // high|xhigh|max, GLM-5.4 / 5.3 Flash and DeepSeek V4 low|high|max).
     reasoningEffort?: ReasoningEffort; // Effort-based APIs (Anthropic adaptive thinking, Gemini 3.x)
     thinkingBudgetTokens?: number; // Budget-based APIs (Anthropic enabled thinking, Qwen thinking_budget)
@@ -358,13 +358,27 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
         tags: ['expensive'],
     },
     [LLM_CONSTANTS.GEMINI_FLASH]: {
-        // Repointed 3.6 → 3.7 (2026-08-13) → 3.8 (2026-09-02) → Gemini 4 Hydrogen (2026-11-12);
+        // Repointed 3.6 → 3.7 (2026-08-13) → 3.8 (2026-09-02) → Gemini 4 Hydrogen (2026-11-12)
+        // → Gemini Helium (2026-12-18, lib 0.51.0, the host's decision on release day);
         // stable picker id, same pattern as gpt — the slot keeps the name `gemini-flash` although
         // Google dropped "Flash" from the model's name. Id verified against GET /v1beta/models
-        // (1M in / 65K out). Accepts low|medium|high, rejects 'minimal' (400, probed — as did
-        // 3.7 and 3.8 Flash).
-        // Pinned 'low' (3.8 Flash ran 'medium'): Hydrogen is twice the price and thinks about
-        // twice as much per level. Werewolf day-2 vote fixture, 3 runs a level, 2026-11-12:
+        // (1M in / 65K out).
+        // HELIUM (`gemini-helium`, Google: "succeeding gemini-4-hydrogen", same price, same
+        // request shape; Hydrogen has no shutdown date). Accepts minimal|low|medium|high|xhigh
+        // ('minimal' = near-off thinking; Hydrogen rejected it). Pinned 'low', as Hydrogen was.
+        // Probe 2026-12-18, a 3,200-token day-2 vote with the four-string turn schema, 3 runs a
+        // level (cost with the implicit cache hitting on runs 2 and 3):
+        //   Hydrogen low     1.9-2.3s   160-195 thinking tokens   0.49-0.68¢
+        //   Helium low       1.6-2.1s   0, 0, 232                 0.38-0.54¢
+        //   Helium minimal   1.2-2.1s   0                         0.38-0.55¢
+        //   Helium medium    1.7-2.2s   249-514                   0.57-0.84¢
+        // At 'low' Helium decides per call whether to think at all (it skipped on two of
+        // three); 'medium' is the level that thinks as much as Hydrogen did at 'low'. Every
+        // answer was valid JSON with a specific vote reason. If replies read shallow, try
+        // 'medium' before anything else.
+        // History, Hydrogen: it rejected 'minimal' (400, probed — as did 3.7 and 3.8 Flash) and
+        // was pinned 'low' (3.8 Flash ran 'medium'): twice the price of 3.8 Flash and about
+        // twice the thinking per level. Werewolf day-2 vote fixture, 3 runs a level, 2026-11-12:
         //   Hydrogen low     3.4-3.9s   211-263 thinking tokens   0.58-0.60¢
         //   Hydrogen medium  5.4-6.7s   528-761                   0.81-0.98¢
         //   Hydrogen high    6.4-7.8s   839-1175                  1.03-1.29¢
@@ -372,10 +386,10 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
         //   3.8 Flash low    2.1-2.3s   0                         0.21¢
         // So 'low' is the level that thinks as much as the model it replaces did, a little
         // faster, at twice the cost instead of three times; every run named the same vote target
-        // with a reason as specific. No `temperature` (see the Flash Lite note). No speed tag until it
-        // has 100+ production turns (3.8 Flash had none: p50 9.9s).
-        displayName: 'Gemini 4 Hydrogen',
-        modelApiName: 'gemini-4-hydrogen',
+        // with a reason as specific. No `temperature` (see the Flash Lite note). No speed tag until
+        // Helium has 100+ production turns (3.8 Flash had none: p50 9.9s).
+        displayName: 'Gemini Helium',
+        modelApiName: 'gemini-helium',
         apiKeyName: API_KEY_CONSTANTS.GOOGLE,
         hasThinking: true,
         reasoningEffort: 'low',
@@ -995,7 +1009,8 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
         cacheHitPrice: 0.15
     },
     [SupportedAiModels[LLM_CONSTANTS.GEMINI_FLASH].modelApiName]: {
-        // Gemini 4 Hydrogen (ai.google.dev pricing page, Standard tier, read 2026-11-12): one
+        // Gemini Helium (pricing page, Standard tier, read by the host 2026-12-18): the same
+        // three rates as the Gemini 4 Hydrogen it replaced (read 2026-11-12): one
         // flat tier, twice the input and output rates of the 3.8 Flash it replaced
         // ($0.75 / $3.75) with the same $0.075 cached rate (5% of input, as on Argon). Implicit
         // caching only — explicit caching is not supported, so there is no storage cost.
