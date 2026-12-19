@@ -55,6 +55,12 @@ export class MistralAgent extends AbstractAgent {
     private readonly errorMessages = {
         emptyResponse: 'Empty or undefined response from Mistral API',
         invalidFormat: 'Invalid response format from Mistral API',
+        // finish_reason "length" with no usable answer: the reasoning trace (counted in the
+        // same budget) used the whole output cap. Reported as what it is, and NOT flagged
+        // `truncated`: the trace length swings several-fold between identical requests, so
+        // one re-send usually gets through (seen in production 2026-12-19 on Mistral 5 Nano).
+        cutOff: (cap: number) =>
+            `the reply was cut off at the ${cap}-token output cap (reasoning included) before the answer was complete`,
         apiError: (error: unknown) =>
             `Failed to get response from Mistral API: ${error instanceof Error ? error.message : String(error)}`,
     };
@@ -303,7 +309,15 @@ export class MistralAgent extends AbstractAgent {
             }
 
             // Parse and validate the response using the shared lenient parser
-            // (handles Mistral's nested-reply-object quirk internally)
+            // (handles Mistral's nested-reply-object quirk internally). A reply that stopped
+            // at the output cap is tried first: it may still hold the whole object.
+            if (choice.finishReason === 'length') {
+                try {
+                    JSON.parse(responseText);
+                } catch {
+                    throw new ModelInvalidResponseError(this.model, this.errorMessages.cutOff(this.maxOutputTokens));
+                }
+            }
             const parsedData = parseAndValidateLlmJson(responseText, zodSchema, (m) => this.logger(m), this.model);
 
             this.logger(`✅ Response validated successfully with Zod schema`);
@@ -357,7 +371,11 @@ export class MistralAgent extends AbstractAgent {
             const [content, thinkingContent, tokenUsage] = this.processReply(response);
 
             if (!content) {
-                throw new ModelInvalidResponseError(this.model, this.errorMessages.emptyResponse);
+                const cutOff = response?.choices?.[0]?.finishReason === 'length';
+                throw new ModelInvalidResponseError(
+                    this.model,
+                    cutOff ? this.errorMessages.cutOff(this.maxOutputTokens) : this.errorMessages.emptyResponse
+                );
             }
 
             this.logReply(content, thinkingContent || undefined, tokenUsage);

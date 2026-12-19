@@ -447,6 +447,14 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
     // with 170-310. Every answer was valid JSON and left the unused fields empty (Small 4
     // filled a vote target nobody asked for). The prompt cache hit on 5 of 12 calls.
     // No speed tag until each has 100 production turns.
+    // OUTPUT CAP 16384 (lib 0.51.1, 2026-12-18): 'low' does not bound the trace. The same
+    // 3,200-token vote drew 200 to 2,200 reasoning tokens over 24 runs, and in production
+    // (183 Nano calls) the median call wrote 427 output tokens but one long Russian game
+    // (20-25K input) ran to 6,358, 6,444, 7,699 and 7,961, with three more that hit the 8192
+    // default and came back as a `thinking` chunk with no answer (finish_reason "length"),
+    // logged then as "Failed to parse JSON response". Flash peaked at 3,892 in 122 calls and
+    // gets the same room. Speed bounds going higher: ~300 tokens/s, so 16K is about 55s
+    // against the 60s call timeout. Mistral's own limit is 256K.
     //
     // History. Small 4 (`mistral-small-latest`, $0.15/$0.60) and Large 4 (`mistral-large-4`,
     // $0.70/$2.10, prod p90 27.8s, tagged slow) were the entries from 2026-09-18 and 2026-10-30
@@ -459,6 +467,7 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
         apiKeyName: API_KEY_CONSTANTS.MISTRAL,
         hasThinking: true,
         reasoningEffort: 'low',
+        maxOutputTokens: 16384,
         tags: ['cheap'],
     },
     [LLM_CONSTANTS.MISTRAL_NANO]: {
@@ -467,6 +476,7 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
         apiKeyName: API_KEY_CONSTANTS.MISTRAL,
         hasThinking: true,
         reasoningEffort: 'low',
+        maxOutputTokens: 16384,
         tags: ['cheap'],
     },
 

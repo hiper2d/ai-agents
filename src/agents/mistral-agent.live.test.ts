@@ -134,7 +134,36 @@ describe('MistralAgent live', () => {
         });
     });
 
+    describe('a reply cut off at the output cap', () => {
+        const ping: AIMessage[] = [{ role: 'user', content: 'Test message' }];
+
+        it('names the cap instead of a JSON parse error, and stays re-sendable', async () => {
+            const agent = createAgent('Mira', LLM_CONSTANTS.MISTRAL_NANO);
+            // The production shape of 2026-12-19: the trace used the whole budget, no text chunk.
+            (agent as any).client.chat.complete = jest.fn().mockResolvedValue({
+                choices: [{ finishReason: 'length', message: { content: [{ type: 'thinking', thinking: [{ type: 'text', text: 'still weighing...' }] }] } }],
+            });
+            const error: any = await agent.askWithZodSchema(ReplySchema, ping).catch((e) => e);
+            expect(error.message).toContain('was cut off at the 16384-token output cap (reasoning included)');
+            expect(error.truncated).toBe(false);
+        });
+
+        it('still accepts a complete object that ended exactly at the cap', async () => {
+            const agent = createAgent('Mira', LLM_CONSTANTS.MISTRAL_NANO);
+            (agent as any).client.chat.complete = jest.fn().mockResolvedValue({
+                choices: [{ finishReason: 'length', message: { content: [{ type: 'text', text: '{"reply":"pong"}' }] } }],
+            });
+            const [response] = await agent.askWithZodSchema(ReplySchema, ping);
+            expect(response.reply).toBe('pong');
+        });
+    });
+
     describe('catalog', () => {
+        it('both Mistral 5 models get a 16384-token output cap', () => {
+            expect(SupportedAiModels[LLM_CONSTANTS.MISTRAL_NANO].maxOutputTokens).toBe(16384);
+            expect(SupportedAiModels[LLM_CONSTANTS.MISTRAL_FLASH].maxOutputTokens).toBe(16384);
+        });
+
         it('Mistral 5 Nano: $0.105 in / $0.30 out per 1M', () => {
             const apiName = SupportedAiModels[LLM_CONSTANTS.MISTRAL_NANO].modelApiName;
             expect(calculateModelCost(apiName, 1_000_000, 1_000_000)).toBeCloseTo(0.405, 4);
