@@ -3,7 +3,7 @@ import { ModelError, ModelInvalidResponseError } from "../errors";
 import { stableHashHex } from "../text-utils";
 import { Mistral } from "@mistralai/mistralai";
 import { HTTPClient } from "@mistralai/mistralai/lib/http.js";
-import { ChatCompletionResponse, ContentChunk } from "@mistralai/mistralai/models/components";
+import { ChatCompletionResponse } from "@mistralai/mistralai/models/components";
 import { AIMessage, MESSAGE_ROLE, TokenUsage, AgentLoggingConfig, DEFAULT_LOGGING_CONFIG } from "../types";
 import { cleanResponse } from "../text-utils";
 import { z } from 'zod';
@@ -26,9 +26,9 @@ type MistralMessage = Parameters<Mistral['chat']['complete']>[0]['messages'][num
  * field the reply is a plain string and no trace exists.
  *
  * Multi-turn: Mistral asks that the full assistant message, thinking chunk included, be
- * replayed into history ("stripping reasoning traces degrades performance"). The trace is
- * plain text, so it rides on `AIMessage.thinking` — no provider signature field — and
- * convertToMistralMessages rebuilds each prior assistant turn as [thinking, text] chunks.
+ * replayed into history ("stripping reasoning traces degrades performance"). This agent did
+ * that until 0.52.0 and no longer does: see convertToMistralMessages. The trace is returned
+ * to the host on every reply and never sent back.
  *
  * Reasoning tokens are counted inside completion_tokens; no separate reasoning_tokens field
  * arrives, so cost accounting on the output rate already covers the trace.
@@ -112,24 +112,21 @@ export class MistralAgent extends AbstractAgent {
     }
 
     /**
-     * History in Mistral's shape. A prior assistant turn that carries a stored trace is
-     * replayed as [thinking, text] chunks, as Mistral's multi-turn guidance asks; every other
-     * turn is a plain string.
+     * History in Mistral's shape: every turn is a plain string. A stored reasoning trace on a
+     * prior assistant turn is NOT sent back (since 0.52.0), against Mistral's multi-turn
+     * guidance ("always replay the full assistant message"). On Mistral 5 Nano the replayed
+     * trace is what made the reasoning run away: the model reads its own earlier traces as
+     * text and writes one as long or longer. Replay of two production turns, four runs each
+     * (2026-12-20): with the traces 2,291-10,259 output tokens and two of eight calls past the
+     * 60 s timeout; without them 439-883, none failed, and the replies kept the character and
+     * the thread of the discussion. The trace still comes back on the reply for the host to
+     * store or show.
      */
     private convertToMistralMessages(messages: AIMessage[]): MistralMessage[] {
-        return this.prepareMessages(messages).map((msg): MistralMessage => {
-            if (msg.role === 'assistant' && msg.thinking) {
-                const chunks: ContentChunk[] = [
-                    { type: 'thinking', thinking: [{ type: 'text', text: msg.thinking }] },
-                    { type: 'text', text: msg.content },
-                ];
-                return { role: 'assistant', content: chunks };
-            }
-            return {
-                role: msg.role === 'developer' ? 'system' : msg.role,
-                content: msg.content,
-            };
-        });
+        return this.prepareMessages(messages).map((msg): MistralMessage => ({
+            role: msg.role === 'developer' ? 'system' : msg.role,
+            content: msg.content,
+        }));
     }
 
 

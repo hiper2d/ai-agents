@@ -4,8 +4,8 @@
  * - schema asks return typed replies with token usage AND a reasoning trace on both hybrid
  *   models (Small 4, Large 4) — `reasoning_effort` rides in the wire body and the trace
  *   arrives as a `thinking` content chunk even with json_schema structured output
- * - a stored trace on a prior assistant turn is replayed as [thinking, text] chunks and the
- *   API accepts the shape
+ * - a stored trace on a prior assistant turn is NOT sent back: the same history with and
+ *   without the trace costs the same prompt tokens
  * - a large 8-character structured response parses cleanly on Small
  * - provider errors, empty choices, and missing content surface as the agent's own errors
  * - catalog pricing for Large and Small
@@ -62,23 +62,19 @@ describe('MistralAgent live', () => {
             await expectTypedReplyWithTrace(LLM_CONSTANTS.MISTRAL_FLASH);
         }, 60000);
 
-        it('replays a stored trace on a prior assistant turn as thinking chunks', async () => {
+        it('does not send a stored trace on a prior assistant turn back to the model', async () => {
             const agent = createAgent('Mira', LLM_CONSTANTS.MISTRAL_NANO);
             const history = sampleHistory();
-            // First turn: capture a real trace.
-            const [, firstThinking] = await agent.askWithZodSchema(ReplySchema, history.slice(0, 1));
-            expect(firstThinking.length).toBeGreaterThan(0);
+            // A long trace: replayed, it would add several hundred prompt tokens.
+            const trace = 'I weigh what was said at the table and who gains from it. '.repeat(60);
+            const withTrace: AIMessage[] = [history[0], { ...history[1], thinking: trace }, history[2]];
+            const plain: AIMessage[] = [history[0], { ...history[1], thinking: undefined }, history[2]];
 
-            // Second turn: the prior answer carries that trace; the API must accept the shape.
-            const withTrace: AIMessage[] = [
-                history[0],
-                { ...history[1], thinking: firstThinking },
-                history[2],
-            ];
-            const [response, thinking, tokenUsage] = await agent.askWithZodSchema(ReplySchema, withTrace);
+            const [response, thinking, withUsage] = await agent.askWithZodSchema(ReplySchema, withTrace);
+            const [, , plainUsage] = await agent.askWithZodSchema(ReplySchema, plain);
             expect(response.reply.length).toBeGreaterThan(0);
-            expect(thinking.length).toBeGreaterThan(0);
-            expect(tokenUsage!.costUSD).toBeGreaterThan(0);
+            expect(thinking.length).toBeGreaterThan(0); // this turn's own trace still comes back
+            expect(withUsage!.inputTokens).toBe(plainUsage!.inputTokens);
         }, 90000);
 
         it('Mistral 5 Nano generates an 8-character scene with reasoning on', async () => {
