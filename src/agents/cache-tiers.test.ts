@@ -119,9 +119,9 @@ describe('prompt cache tiers', () => {
         expect(usage.totalTokens).toBe(4800);
         expect(usage.cachedInputTokens).toBe(4000);
         expect(usage.cacheWriteTokens).toBe(500);
-        // Sonnet: $2/M input, $10/M output, $0.20/M cached; the 500 written at the agent's
-        // default 1h TTL bill at 2x input. 100 uncached * 2 + 500 * 4 + 4000 * 0.20 + 200 * 10.
-        const expected = (100 * 2.0 + 500 * 4.0 + 4000 * 0.20 + 200 * 10.0) / 1_000_000;
+        // Sonnet: $2/M input, $10/M output, $0.10/M cached; the 500 written at the agent's
+        // default 1h TTL bill at 2x input. 100 uncached * 2 + 500 * 4 + 4000 * 0.10 + 200 * 10.
+        const expected = (100 * 2.0 + 500 * 4.0 + 4000 * 0.10 + 200 * 10.0) / 1_000_000;
         expect(usage.costUSD).toBeCloseTo(expected, 10);
     });
 

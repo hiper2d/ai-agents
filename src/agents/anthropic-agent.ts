@@ -33,13 +33,16 @@ const CACHE_WRITE_MULTIPLIER: Record<CacheTtl, number> = { '5m': 1.25, '1h': 2 }
  * effort, which is the only legal way to ask them for a cheap, shallow answer.
  */
 const rejectsDisabledThinking = (model: string): boolean =>
-    model.includes('fable') || model.includes('opus-5-5');
+    model.includes('fable') || model.includes('opus-5-5') ||
+    model.includes('opus-5-6') || model.includes('sonnet-5-6');
 
 /**
  * Sonnet 5.5 (2026-09-28) also rejects `disabled`, but unlike Fable and Opus 5.5 it has a real
  * off switch: `thinking: {type: "between_tools"}` turns off up-front thinking (only progress
  * notes between tool calls remain, and we send no tools). It takes no other field and is legal
  * only at effort <= high, so it goes out without `output_config`.
+ * Sonnet 5.6 (2026-12-21) took the switch away again ("thinking.type.between_tools" is not
+ * supported for this model): it is in rejectsDisabledThinking with Fable and Opus.
  */
 const usesBetweenToolsForOff = (model: string): boolean => model.includes('sonnet-5-5');
 
@@ -51,6 +54,38 @@ const usesBetweenToolsForOff = (model: string): boolean => model.includes('sonne
  * Unlike Sonnet 5.5 it still accepts `disabled` (and rejects `between_tools`).
  */
 const usesAdaptiveThinking = (model: string): boolean => !model.includes('haiku-4');
+
+/**
+ * Models that answer a 400 when a thinking block comes back and ANYTHING before it differs
+ * from the request that produced it: the system prompt, or any earlier message
+ *   Invalid `signature` in `thinking` block. The block is bound to a different conversation.
+ * Fable 5.2 runs the check on every account, Opus 5.6 and Sonnet 5.6 (2026-12-21) by default;
+ * the 5.5 models "might or might not". Probed live 2026-12-21 on all three: an edited earlier
+ * user message and a longer system prompt both 400; a moved cache_control marker does not.
+ * A host can edit history for good reasons (a hidden message, a stored reply that lost one of
+ * several thinking blocks), and a game must not stop on it, so for these models the agent asks
+ * the API to drop the blocks that fail instead (`prefix_mismatch_behavior: "drop_block"`, beta
+ * header below). With an unchanged history nothing is dropped and nothing changes; a drop
+ * costs that turn's earlier reasoning and is logged from `input_transformations`.
+ */
+const checksThinkingBinding = (model: string): boolean =>
+    model.includes('fable-5-2') || model.includes('opus-5-6') || model.includes('sonnet-5-6');
+const THINKING_BINDING_BETA = 'thinking-binding-controls-2026-08-01';
+
+/** The adaptive thinking config for a thinking-on request (see checksThinkingBinding). */
+const adaptiveThinkingConfig = (model: string): Record<string, unknown> => ({
+    type: 'adaptive',
+    // display: "summarized" is required to surface the reasoning — these models default to
+    // "omitted", which returns thinking blocks with an empty field.
+    display: 'summarized',
+    ...(checksThinkingBinding(model) ? { block_binding: { prefix_mismatch_behavior: 'drop_block' } } : {}),
+});
+
+/** Per-request options: the beta header `block_binding` needs, only where it is sent. */
+const requestOptionsFor = (model: string, thinkingOn: boolean): { headers: Record<string, string> } | undefined =>
+    thinkingOn && usesAdaptiveThinking(model) && checksThinkingBinding(model)
+        ? { headers: { 'anthropic-beta': THINKING_BINDING_BETA } }
+        : undefined;
 
 interface TextBlock {
     type: 'text';
@@ -156,6 +191,14 @@ export class ClaudeAgent extends AbstractAgent {
      */
     protected prepareMessages(messages: AIMessage[]): AIMessage[] {
         return messages;
+    }
+
+    /** Logs the thinking blocks the API dropped under `drop_block` (see checksThinkingBinding). */
+    private logDroppedThinking(response: unknown): void {
+        const dropped = (response as any)?.input_transformations;
+        if (Array.isArray(dropped) && dropped.length > 0) {
+            this.logger(`⚠️ ${this.model} dropped ${dropped.length} earlier thinking block(s): the history before them changed (${dropped.map((d: any) => `${d.path}: ${d.reason}`).join('; ')})`);
+        }
     }
 
     private convertToAnthropicMessages(messages: AIMessage[]): AnthropicMessage[] {
@@ -364,9 +407,7 @@ export class ClaudeAgent extends AbstractAgent {
             if (canUseThinking) {
                 if (adaptive) {
                     // Adaptive thinking with effort control.
-                    // display: "summarized" is required to surface the reasoning — these models
-                    // default to "omitted", which returns thinking blocks with an empty field.
-                    (params as any).thinking = { type: "adaptive", display: "summarized" };
+                    (params as any).thinking = adaptiveThinkingConfig(this.model);
                     (params as any).output_config = { effort: toAnthropicEffort(this.reasoningEffort ?? "high") };
                 } else {
                     // Haiku 4.5 uses enabled thinking with budget
@@ -377,7 +418,7 @@ export class ClaudeAgent extends AbstractAgent {
                 // Opus 4.8 / Sonnet 5 reject a non-default temperature. Sonnet 5 also defaults to
                 // adaptive thinking when `thinking` is omitted, so disable it explicitly to keep the
                 // non-thinking variant from reasoning (avoiding extra thinking cost and latency).
-                // Fable and Opus 5.5 refuse the disabled mode outright — leave `thinking` unset.
+                // Fable, Opus 5.5+ and Sonnet 5.6 refuse the disabled mode outright — leave `thinking` unset.
                 // Sonnet 5.5 refuses it too, but turns thinking off with `between_tools`.
                 if (usesBetweenToolsForOff(this.model)) {
                     (params as any).thinking = { type: "between_tools" };
@@ -400,7 +441,7 @@ export class ClaudeAgent extends AbstractAgent {
 
             let response;
             try {
-                response = await this.client.messages.create(params);
+                response = await this.client.messages.create(params, requestOptionsFor(this.model, canUseThinking));
             } catch (apiError) {
                 // Re-throw API errors immediately without wrapping them in schema validation errors
                 this.logger(this.logTemplates.error(this.name, apiError));
@@ -409,6 +450,12 @@ export class ClaudeAgent extends AbstractAgent {
 
             if ((response as any).stop_reason === 'refusal') {
                 throw new ModelRefusalError(this.model, undefined, 'refusal');
+            }
+            this.logDroppedThinking(response);
+            // Opus 5.6 / Sonnet 5.6: a structured output can stop with HTTP 200 and this stop
+            // reason, the JSON missing or unfinished. Malformed, so the host's one re-send applies.
+            if ((response as any).stop_reason === 'schema_enforcement_failed') {
+                throw new ModelInvalidResponseError(this.model, 'The model stopped without matching the answer schema (stop_reason: schema_enforcement_failed)');
             }
             if (!('content' in response) || !Array.isArray(response.content) || response.content.length === 0) {
                 throw new ModelInvalidResponseError(this.model, this.errorMessages.emptyResponse);
@@ -429,8 +476,8 @@ export class ClaudeAgent extends AbstractAgent {
                     }
                 }
 
-                // Find the text content block
-                if ('text' in block && !textContent) {
+                // The JSON is the LAST text block (an earlier one can hold unfinished JSON)
+                if ('text' in block && block.text) {
                     textContent = block.text;
                 }
             }
@@ -524,7 +571,7 @@ export class ClaudeAgent extends AbstractAgent {
             const adaptive = usesAdaptiveThinking(this.model);
             if (canUseThinking) {
                 if (adaptive) {
-                    (params as any).thinking = { type: "adaptive", display: "summarized" };
+                    (params as any).thinking = adaptiveThinkingConfig(this.model);
                     (params as any).output_config = { effort: toAnthropicEffort(this.reasoningEffort ?? "high") };
                 } else {
                     (params as any).thinking = { type: "enabled", budget_tokens: this.thinkingBudgetTokens ?? 1024 };
@@ -533,7 +580,7 @@ export class ClaudeAgent extends AbstractAgent {
             } else if (adaptive) {
                 // Opus 4.8 / Sonnet 5 reject a non-default temperature and default to adaptive
                 // thinking when `thinking` is omitted; disable it explicitly for the non-thinking variant.
-                // Fable and Opus 5.5 refuse the disabled mode outright — leave `thinking` unset.
+                // Fable, Opus 5.5+ and Sonnet 5.6 refuse the disabled mode outright — leave `thinking` unset.
                 // Sonnet 5.5 refuses it too, but turns thinking off with `between_tools`.
                 if (usesBetweenToolsForOff(this.model)) {
                     (params as any).thinking = { type: "between_tools" };
@@ -547,7 +594,7 @@ export class ClaudeAgent extends AbstractAgent {
 
             let response;
             try {
-                response = await this.client.messages.create(params);
+                response = await this.client.messages.create(params, requestOptionsFor(this.model, canUseThinking));
             } catch (apiError) {
                 this.logger(this.logTemplates.error(this.name, apiError));
                 throw new Error(this.errorMessages.apiError(apiError));
@@ -556,6 +603,7 @@ export class ClaudeAgent extends AbstractAgent {
             if ((response as any).stop_reason === 'refusal') {
                 throw new ModelRefusalError(this.model, undefined, 'refusal');
             }
+            this.logDroppedThinking(response);
             if (!('content' in response) || !Array.isArray(response.content) || response.content.length === 0) {
                 throw new ModelInvalidResponseError(this.model, this.errorMessages.emptyResponse);
             }

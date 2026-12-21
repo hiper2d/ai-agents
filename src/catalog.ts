@@ -198,26 +198,32 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
     },
 
     // Claude models — thinking-only entries (non-thinking variants retired 2026-08-05)
-    // Opus moved 5 → 5.5 on 2026-09-22 (`claude-opus-5-5`, verified against GET /v1/models).
-    // Cheaper than Opus 5 ($4/$20 vs $5/$25) and the same 1M context / 128K output. Thinking is
-    // always on, as on Opus 5. Its API default effort is `medium`, but we keep the catalog-wide
-    // `high` pin so bot answers don't get shallower than every other model in the lobby.
+    // Opus moved 5 → 5.5 on 2026-09-22 and 5.5 → 5.6 on 2026-12-21 (`claude-opus-5-6`, verified
+    // against GET /v1/models and live with the platform key). Same $4/$20 as 5.5 (Opus 5 was
+    // $5/$25), 1M context / 128K output. Thinking is always on. Its API default effort is
+    // `medium`, but we keep the catalog-wide `high` pin so bot answers don't get shallower than
+    // every other model in the lobby. It reads Opus 5.5 thinking blocks (probed), so games
+    // moving onto it keep the bots' earlier reasoning; it 400s when history before a replayed
+    // thinking block was edited, which ClaudeAgent turns into a dropped block.
     [LLM_CONSTANTS.CLAUDE_OPUS]: {
-        displayName: 'Claude 5.5 Opus',
-        modelApiName: 'claude-opus-5-5',
+        displayName: 'Claude 5.6 Opus',
+        modelApiName: 'claude-opus-5-6',
         apiKeyName: API_KEY_CONSTANTS.ANTHROPIC,
         hasThinking: true,
         reasoningEffort: 'high',
         tags: ['expensive'],
     },
-    // Sonnet moved 5 → 5.5 on 2026-09-28 (`claude-sonnet-5-5`, verified live with the platform key).
-    // Same price, 1M context / 128K output. Adaptive thinking, API default effort `high` (effort
-    // levels were recalibrated vs Sonnet 5 — same pin, not necessarily the same thinking depth).
-    // It rejects `thinking: {type: "disabled"}`; ClaudeAgent sends `between_tools` instead. It
-    // reads Sonnet 5 thinking blocks, so games moving onto it keep the bots' earlier reasoning.
+    // Sonnet moved 5 → 5.5 on 2026-09-28 and 5.5 → 5.6 on 2026-12-21 (`claude-sonnet-5-6`,
+    // verified live with the platform key). Same price, 1M context / 128K output. Adaptive
+    // thinking only: 5.6 rejects `disabled` AND the `between_tools` off switch 5.5 had, so a
+    // thinking-off agent leaves `thinking` unset. API default effort dropped `high` → `medium`;
+    // the `high` pin below keeps it where it was (levels are recalibrated per model — same
+    // pin, not necessarily the same thinking depth). It reads Sonnet 5.5 thinking blocks
+    // (probed), so games moving onto it keep the bots' earlier reasoning; it 400s when history
+    // before a replayed thinking block was edited, which ClaudeAgent turns into a dropped block.
     [LLM_CONSTANTS.CLAUDE_SONNET]: {
-        displayName: 'Claude 5.5 Sonnet',
-        modelApiName: 'claude-sonnet-5-5',
+        displayName: 'Claude 5.6 Sonnet',
+        modelApiName: 'claude-sonnet-5-6',
         apiKeyName: API_KEY_CONSTANTS.ANTHROPIC,
         hasThinking: true,
         reasoningEffort: 'high',
@@ -982,7 +988,7 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
         cacheHitPrice: 0.20
     },
     [SupportedAiModels[LLM_CONSTANTS.CLAUDE_OPUS].modelApiName]: {
-        // Opus 5.5 (2026-09-22): $4/$20, down from Opus 5's $5/$25. Cache reads are 5% of input
+        // Opus 5.5 (2026-09-22) and 5.6 (2026-12-21): $4/$20, down from Opus 5's $5/$25. Cache reads are 5% of input
         // here, not the usual 10% — $0.20, not $0.40. Cache WRITES ($5 at 5m, $8 at 1h) are not
         // modelled: calculateCost bills every uncached prompt token at inputPrice, so a write is
         // under-billed by the 1.25x/2x premium. Pre-existing for every Anthropic model.
@@ -991,10 +997,12 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
         cacheHitPrice: 0.20
     },
     [SupportedAiModels[LLM_CONSTANTS.CLAUDE_SONNET].modelApiName]: {
-        // Sonnet 5.5 (2026-09-28): same $2/$10 and $0.20 cache reads as Sonnet 5.
+        // Sonnet 5.6 (2026-12-21): $2/$10 like Sonnet 5 and 5.5. Cache reads are 5% of input,
+        // $0.10 (pricing page, read 2026-12-21). 5.5 was $0.10 too; this entry said $0.20
+        // (Sonnet 5's rate) until 0.53.0, so cached Sonnet 5.5 input was over-billed 2x.
         inputPrice: 2.0,
         outputPrice: 10.0,
-        cacheHitPrice: 0.20
+        cacheHitPrice: 0.10
     },
     [SupportedAiModels[LLM_CONSTANTS.CLAUDE_HAIKU].modelApiName]: {
         // Haiku 5.5 (2026-10-07): the first Claude with a long-context tier — every rate is 5x
