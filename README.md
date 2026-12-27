@@ -76,8 +76,9 @@ direction works for both providers: OpenAI takes it as instructions, Gemini as t
 
 ### Images and portrait sheets (`@hiper2d/ai-agents/images`)
 
-A separate entry for hosts that draw pictures. `generateImage` is one Gemini image call
-that reports its cost; `drawPortraitSheet` draws a whole cast as one grid of bust
+A separate entry for hosts that draw pictures. `generateImage(modelId, apiKeys, prompt,
+aspectRatio, options)` is one image call that reports its cost, and the model id picks the provider
+(today every image model is Gemini's; settings only Gemini has go under `options.google`); `drawPortraitSheet` draws a whole cast as one grid of bust
 portraits and cuts it into one 3:4 card per character — one image call whether the cast
 is three or sixteen, all in one consistent style. The divider lines the model draws are
 read off the pixels (rows drift), and the kept sheet plus per-card framing let the host
@@ -85,10 +86,10 @@ re-cut any card later at a new crop. The library never imports sharp: pass your 
 instance in, so text-only consumers pull in nothing native.
 
 ```ts
-import { drawPortraitSheet, cutCard } from '@hiper2d/ai-agents/images';
+import { drawPortraitSheet, cutCard, DEFAULT_IMAGE_MODEL } from '@hiper2d/ai-agents/images';
 
 const sharp = (await import('sharp')).default;
-const { portraits, sheet, costUSD } = await drawPortraitSheet(googleKey, sharp, {
+const { portraits, sheet, costUSD } = await drawPortraitSheet(DEFAULT_IMAGE_MODEL, apiKeys, sharp, {
     purpose: 'a social deduction game',
     setting: { title: 'Harbor of Glass', description: 'A rain-soaked port city of lantern-lit canals.' },
     artStyle: 'ink and watercolor',
@@ -112,25 +113,27 @@ interaction `status` and error code.
 
 Judges, not chat models: they read some evidence plus named questions and answer each one from
 the options you give, with probabilities. One sub-second call, billed on input tokens only. They
-cannot write text, count or do arithmetic. Three question types: `choice` (pick one), `noul`
-(yes/no as a probability) and `score` (a level on a scale, lowest first).
+cannot write text, count or do arithmetic. Three question types: `choice` (pick one), `yesNo`
+(a probability) and `score` (a level on a scale, lowest first).
 
 ```ts
-import { askJev, askOpenAiDecisions, JevChoiceQuestion } from '@hiper2d/ai-agents/decisions';
+import { decide, ChoiceQuestion } from '@hiper2d/ai-agents/decisions';
 
 const questions = {
     outcome: { type: 'choice', instructions: 'What did the player do with the task?', criteria: {
         did_it: 'says it is done', refused: 'openly says no', dodged: 'stalls or changes the subject',
-    } } satisfies JevChoiceQuestion,
+    } } satisfies ChoiceQuestion,
 };
-const { answers, costUSD } = await askJev(process.env.TYPESAFE_API_KEY!, { reply }, questions, { timeoutMs: 3000 });
+const { answers, costUSD } = await decide('jev', apiKeys, { reply }, questions, { timeoutMs: 3000 });
 answers.outcome.choice; // 'refused', with .probabilities and .confidence
 ```
 
-`askJev` is typesafe.ai's Jev ($0.042 per 1M input tokens). `askOpenAiDecisions` is OpenAI's
-Decisions API on `gpt-6-luna` ($0.10) and takes and returns the same shapes, so either can back
-up the other. The two are not calibrated alike: set thresholds per judge. OpenAI may refuse a
-question when no option fits; name it in `optionalQuestions` to lose that answer, not the call.
+The model id picks the provider and its key: `'jev'` (typesafe.ai, `TYPESAFE_API_KEY`, $0.042 per
+1M input tokens) or `'openai-decisions'` (`OPENAI_API_KEY`, $0.10). Questions, answers and the
+one error class, `DecisionError`, are the same for both, so one can back up the other. They are
+not calibrated alike: set thresholds per model. A model may decline a question when no option
+fits; name it in `optionalQuestions` to lose that answer, not the call. Models, prices and key
+names: `DECISION_MODELS`.
 
 ### Budget control
 
@@ -186,6 +189,16 @@ The error finally thrown after the last allowed attempt carries `retries`.
 
 The library logs through an injectable sink — `setLlmLogger(fn)` — so a host app can route
 agent request/response logs to its own logger. Default: console.
+
+## Upgrading to 0.55
+
+- `generateImage(googleKey, prompt, ratio, { model, thinkingLevel })` is now
+  `generateImage(modelId, apiKeys, prompt, ratio, { google: { thinkingLevel } })`, and
+  `drawPortraitSheet(googleKey, sharp, …)` is `drawPortraitSheet(modelId, apiKeys, sharp, …)`.
+- `askJev` / `askOpenAiDecisions` (0.54 only) are `decide(modelId, …)`; question type `noul` is
+  `yesNo` and its answer is `{ probability }`.
+- `cacheTtl` and `cacheAnchor` are on every agent, so no `instanceof ClaudeAgent` is needed;
+  the type `ClaudeCacheMode` is `PromptCacheMode`.
 
 ## Development
 

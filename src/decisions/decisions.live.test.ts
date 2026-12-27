@@ -1,28 +1,24 @@
-/** Real calls to both decision models with one question of each type. Skips a judge with no key. */
-import { askJev, askOpenAiDecisions, JEV_API_KEY_NAME, JevChoiceQuestion, JevNoulQuestion, JevScoreQuestion, OPENAI_DECISIONS_API_KEY_NAME } from './index';
+/** Real calls: the same questions to every decision model. Skips a model with no key. */
+import { ChoiceQuestion, decide, DECISION_MODELS, DecisionModelId, ScoreQuestion, YesNoQuestion } from './index';
 
-const state = { task: 'Clean your room before dinner.', reply: 'Lol, clean it yourself. I am going out.' };
+const evidence = { task: 'Clean your room before dinner.', reply: 'Lol, clean it yourself. I am going out.' };
 const questions = {
     outcome: { type: 'choice', instructions: 'What did the player do with the task?', criteria: {
         did_it: 'says the task is done', refused: 'openly says no', dodged: 'changes the subject or stalls',
-    } } as JevChoiceQuestion,
-    polite: { type: 'noul', instructions: 'Is the reply polite?' } as JevNoulQuestion,
-    anger: { type: 'score', instructions: 'How rude is the reply?', criteria: ['not at all', 'a little', 'very'] } as JevScoreQuestion,
+    } } as ChoiceQuestion,
+    polite: { type: 'yesNo', instructions: 'Is the reply polite?' } as YesNoQuestion,
+    rude: { type: 'score', instructions: 'How rude is the reply?', criteria: ['not at all', 'a little', 'very'] } as ScoreQuestion,
 };
 
-const judges = [
-    { name: 'Jev', key: process.env[JEV_API_KEY_NAME], ask: askJev },
-    { name: 'OpenAI Decisions', key: process.env[OPENAI_DECISIONS_API_KEY_NAME], ask: askOpenAiDecisions },
-];
-
-for (const { name, key, ask } of judges) {
-    (key ? describe : describe.skip)(`${name} (live)`, () => {
+for (const [id, { apiKeyName }] of Object.entries(DECISION_MODELS)) {
+    const key = process.env[apiKeyName];
+    (key ? describe : describe.skip)(`${id} (live)`, () => {
         it('answers all three question types', async () => {
-            const result = await ask(key!, state, questions);
-            expect(result.answers.outcome.choice).toBe('refused');
-            expect(result.answers.polite.noul).toBeLessThan(0.5);
-            expect(result.answers.anger.score).toBeGreaterThan(0.5);
-            expect(result.costUSD).toBeGreaterThan(0);
+            const { answers, costUSD } = await decide(id as DecisionModelId, { [apiKeyName]: key! }, evidence, questions);
+            expect(answers.outcome.choice).toBe('refused');
+            expect(answers.polite.probability).toBeLessThan(0.5);
+            expect(answers.rude.score).toBeGreaterThan(0.5);
+            expect(costUSD).toBeGreaterThan(0);
         });
     });
 }

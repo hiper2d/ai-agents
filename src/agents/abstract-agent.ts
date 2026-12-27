@@ -44,6 +44,9 @@ export function setRetryHook(hook?: RetryHook): void {
     retryHook = hook;
 }
 
+/** Prompt-cache lifetime an agent asks its provider for. */
+export type PromptCacheMode = 'off' | '5m' | '1h';
+
 export abstract class AbstractAgent {
     name: string;
     gameId?: string;
@@ -81,6 +84,23 @@ export abstract class AbstractAgent {
      * fires the retry hook; the error finally thrown carries `retries`.
      */
     invalidResponseRetries: number = 0;
+    /**
+     * How long the provider keeps the prompt cached, or 'off'. A setting for every agent, read
+     * only where the provider makes the host choose: today Claude, which caches at explicit
+     * breakpoints; the others cache on their own and ignore it.
+     * On Claude it is the TTL of every breakpoint (system tiers and the message anchor): a 5m
+     * write bills 1.25x input, a 1h write 2x, a read 0.1x, and a read refreshes the timer.
+     * Break-even is ~22% of the prompt read back at 5m and ~53% at 1h. Default '1h', for
+     * continuous traffic; a human-paced host should measure. One setting for all breakpoints
+     * on purpose: Anthropic requires 1h entries to precede 5m ones.
+     */
+    cacheTtl: PromptCacheMode = '1h';
+    /**
+     * Which message the cached prefix should end on; read like `cacheTtl`. 'previous' (default):
+     * the second-to-last, for hosts whose final message carries content they never send again.
+     * 'last': the final message, for hosts that replay every request in full on the next one.
+     */
+    cacheAnchor: 'previous' | 'last' = 'previous';
     protected readonly instruction: string;
     /**
      * The instruction split on CACHE_TIER_MARKER: [shared static tier, per-bot tier].

@@ -1,3 +1,5 @@
+import { API_KEY_CONSTANTS } from '../api-keys';
+
 /**
  * Image-generation models: platform-side, never user-selected. Prices per 1M tokens from
  * ai.google.dev/gemini-api/docs/pricing.
@@ -21,6 +23,15 @@ export const IMAGE_MODEL_CONSTANTS = {
 } as const;
 
 export type ImageModelId = typeof IMAGE_MODEL_CONSTANTS[keyof typeof IMAGE_MODEL_CONSTANTS];
+
+export type ImageProvider = 'google';
+
+/** Who draws with a model, and the name of its key in the `ApiKeyMap`. */
+export const IMAGE_MODELS: Record<ImageModelId, { provider: ImageProvider; apiKeyName: string }> = {
+    [IMAGE_MODEL_CONSTANTS.GEMINI_NANO_BANANA]: { provider: 'google', apiKeyName: API_KEY_CONSTANTS.GOOGLE },
+    [IMAGE_MODEL_CONSTANTS.GEMINI_NANO_BANANA_2_1]: { provider: 'google', apiKeyName: API_KEY_CONSTANTS.GOOGLE },
+    [IMAGE_MODEL_CONSTANTS.GEMINI_FLASH_IMAGE]: { provider: 'google', apiKeyName: API_KEY_CONSTANTS.GOOGLE },
+};
 
 export interface ImageModelPricing {
     imageOutputPricePerM: number;
@@ -49,7 +60,7 @@ export const IMAGE_MODEL_PRICING: Record<ImageModelId, ImageModelPricing> = {
 export const DEFAULT_IMAGE_MODEL: ImageModelId = IMAGE_MODEL_CONSTANTS.GEMINI_NANO_BANANA;
 
 /**
- * Cost of one image call from the usage Gemini reports. `textOutputTokens` is the text
+ * Cost of one image call from the usage the provider reports. `textOutputTokens` is the text
  * the model wrote next to the image plus its thought tokens.
  */
 export function calculateImageCost(model: ImageModelId, imageOutputTokens: number, textInputTokens: number, textOutputTokens: number = 0): number {

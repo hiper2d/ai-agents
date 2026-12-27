@@ -1,6 +1,7 @@
 import { ModelError, ModelRefusalError, ModelInvalidResponseError } from "../errors";
 import { toAnthropicEffort } from "../reasoning-effort";
 import { AbstractAgent } from "./abstract-agent";
+import type { PromptCacheMode } from './abstract-agent';
 import { AIMessage, BotResponseError, TokenUsage, AgentLoggingConfig, DEFAULT_LOGGING_CONFIG } from "../types";
 import { Anthropic } from '@anthropic-ai/sdk';
 import { calculateAnthropicCost } from "../pricing";
@@ -17,9 +18,7 @@ interface ThinkingBlock {
     signature?: string;  // Required for Claude 4+ multi-turn conversations
 }
 
-type CacheTtl = '5m' | '1h';
-/** Prompt-cache setting for a ClaudeAgent: a TTL for every breakpoint, or 'off' for none. */
-export type ClaudeCacheMode = CacheTtl | 'off';
+type CacheTtl = Exclude<PromptCacheMode, 'off'>;
 
 /** Anthropic bills a cache write at a multiple of the input rate, by TTL. */
 const CACHE_WRITE_MULTIPLIER: Record<CacheTtl, number> = { '5m': 1.25, '1h': 2 };
@@ -102,30 +101,6 @@ interface AnthropicMessage {
 
 export class ClaudeAgent extends AbstractAgent {
     private readonly client: Anthropic;
-    /**
-     * TTL for every breakpoint this agent places (system tiers and the message anchor), or
-     * 'off' to place none. Anthropic bills a 5m write at 1.25x input, a 1h write at 2x, reads
-     * at 0.1x, and a read refreshes the timer on either TTL; with no breakpoint every token is
-     * plain 1x input (Claude has no implicit caching). Caching pays only when enough of what
-     * is written gets read back: break-even is ~22% of the prompt read at 5m and ~53% at 1h.
-     * Measured on Werewolf (human-paced, consecutive calls for one bot 12-78 minutes apart):
-     * 5m read 0-16% back, 1h 42-43% over 30 days of production bot turns (2026-11-06) — both
-     * cost more than no cache, so that host sets 'off'. Default '1h' for continuous traffic
-     * where calls land inside the window. One knob for all breakpoints on purpose: Anthropic
-     * requires 1h entries to precede 5m ones, and a single TTL keeps that trivially true.
-     */
-    cacheTtl: ClaudeCacheMode = '1h';
-
-    /**
-     * Which message carries the message breakpoint (see applyCacheBreakpoint).
-     * 'previous' (default): the second-to-last message, for hosts whose final message carries
-     * content they never send again (an unsaved reminder) - a breakpoint there would only pay
-     * the write. 'last': the final message, for hosts that replay every request in full on the
-     * next one (Werewolf since 2026-11-15 stores its turn tail and replays it), so the whole
-     * request is written and the next call reads all of it.
-     */
-    cacheAnchor: 'previous' | 'last' = 'previous';
-
     /** The cache_control to attach to a breakpoint, or none when caching is off. */
     private get cacheControl(): { cache_control: { type: 'ephemeral'; ttl: CacheTtl } } | Record<string, never> {
         return this.cacheTtl === 'off' ? {} : { cache_control: { type: 'ephemeral', ttl: this.cacheTtl } };

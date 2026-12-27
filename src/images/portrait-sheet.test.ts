@@ -4,7 +4,8 @@
  * shape and cost accounting through a fake fetch.
  */
 import { buildPortraitSheetPrompt, cutCard, DEFAULT_FILLER_PROMPT, gridFor, padCells, sliceSheet, drawPortraitSheet } from './portrait-sheet';
-import { generateImage, ImageRefusalError, isImageRefusalError } from './google-image';
+import { generateImage } from './generate-image';
+import { ImageRefusalError, isImageRefusalError } from './image-refusal';
 import { calculateImageCost, IMAGE_MODEL_CONSTANTS } from './image-catalog';
 import { CARD_HEIGHT_PX, CARD_WIDTH_PX, DEFAULT_AVATAR_CIRCLE, PortraitCell, SharpLike } from './types';
 
@@ -138,7 +139,17 @@ describe('sliceSheet', () => {
     });
 });
 
+const MODEL = IMAGE_MODEL_CONSTANTS.GEMINI_NANO_BANANA;
+const KEYS = { GOOGLE_API_KEY: 'key' };
+
 describe('generateImage', () => {
+    it('picks the key by model, and says which one is missing', async () => {
+        const fetchImpl = jest.fn() as any;
+        await expect(generateImage(MODEL, { OPENAI_API_KEY: 'x' }, 'p', '1:1', { fetchImpl })).rejects.toThrow('Missing API key GOOGLE_API_KEY');
+        await expect(generateImage('nope' as any, KEYS, 'p', '1:1', { fetchImpl })).rejects.toThrow('Unknown image model: nope');
+        expect(fetchImpl).not.toHaveBeenCalled();
+    });
+
     // The usage shape Nano Banana 2.1 returns (live 2026-10-20): image tokens by modality,
     // the text it wrote folded into total_output_tokens, thinking apart.
     const okResponse = (imageTokens: number, inputTokens: number, textTokens = 5, thoughtTokens = 0) => ({
@@ -158,7 +169,7 @@ describe('generateImage', () => {
 
     it('sends the prompt, references and format, and prices the result from usage', async () => {
         const fetchImpl = jest.fn(async () => okResponse(1120, 300, 200, 665)) as any;
-        const out = await generateImage('key', 'draw it', '4:3', { references: [{ label: 'the hall', jpeg: Buffer.from('ref') }], imageSize: '1K', fetchImpl });
+        const out = await generateImage(MODEL, KEYS, 'draw it', '4:3', { references: [{ label: 'the hall', jpeg: Buffer.from('ref') }], imageSize: '1K', fetchImpl });
 
         const [url, init] = fetchImpl.mock.calls[0];
         expect(url).toContain('/v1beta/interactions');
@@ -180,7 +191,7 @@ describe('generateImage', () => {
 
     it('passes the thinking level as generation_config and keeps the old model selectable', async () => {
         const fetchImpl = jest.fn(async () => okResponse(1120, 300)) as any;
-        const out = await generateImage('key', 'draw it', '1:1', { thinkingLevel: 'minimal', model: IMAGE_MODEL_CONSTANTS.GEMINI_FLASH_IMAGE, fetchImpl });
+        const out = await generateImage(IMAGE_MODEL_CONSTANTS.GEMINI_FLASH_IMAGE, KEYS, 'draw it', '1:1', { google: { thinkingLevel: 'minimal' }, fetchImpl });
         const body = JSON.parse(fetchImpl.mock.calls[0][1].body);
         expect(body.model).toBe('gemini-3.1-flash-image');
         expect(body.generation_config).toEqual({ thinking_level: 'minimal' });
@@ -190,9 +201,9 @@ describe('generateImage', () => {
 
     it('surfaces HTTP failures and empty responses', async () => {
         const failing = jest.fn(async () => ({ ok: false, status: 429, text: async () => 'slow down' })) as any;
-        await expect(generateImage('key', 'p', '1:1', { fetchImpl: failing })).rejects.toThrow('HTTP 429 slow down');
+        await expect(generateImage(MODEL, KEYS, 'p', '1:1', { fetchImpl: failing })).rejects.toThrow('HTTP 429 slow down');
         const empty = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ steps: [] }), text: async () => '' })) as any;
-        await expect(generateImage('key', 'p', '1:1', { fetchImpl: empty })).rejects.toThrow('no image data (status unknown)');
+        await expect(generateImage(MODEL, KEYS, 'p', '1:1', { fetchImpl: empty })).rejects.toThrow('no image data (status unknown)');
     });
 
     it('turns a safety block into an ImageRefusalError with the code and reason', async () => {
@@ -204,7 +215,7 @@ describe('generateImage', () => {
                 errors: [{ code: 'https://ai.google.dev/gemini-api/docs/api-errors#image_prohibited_content', message: 'Prohibited content guidelines blocked image generation.' }],
             }),
         })) as any;
-        const error = await generateImage('key', 'p', '1:1', { fetchImpl: blocked }).catch(e => e);
+        const error = await generateImage(MODEL, KEYS, 'p', '1:1', { fetchImpl: blocked }).catch(e => e);
         expect(isImageRefusalError(error)).toBe(true);
         expect(error).toBeInstanceOf(ImageRefusalError);
         expect(error.code).toContain('image_prohibited_content');
@@ -218,19 +229,19 @@ describe('generateImage', () => {
             code: "Unable to show the generated image. The image was filtered out because it violated Google's [Generative AI Prohibited Use policy](https://policies.google.com/terms/generative-ai/use-policy).",
         } });
         const blocked = jest.fn(async () => ({ ok: false, status: 400, text: async () => body })) as any;
-        const error = await generateImage('key', 'p', '1:1', { fetchImpl: blocked }).catch(e => e);
+        const error = await generateImage(MODEL, KEYS, 'p', '1:1', { fetchImpl: blocked }).catch(e => e);
         expect(isImageRefusalError(error)).toBe(true);
         expect(error.code).toBe('http_400');
         expect(error.reason).toBe('Image generation blocked due to safety violations. Please modify your input and retry.');
         expect(error.message).toBe('gemini-nano-banana-3 declined to draw the image (http_400): Image generation blocked due to safety violations. Please modify your input and retry.');
 
         const prohibited = jest.fn(async () => ({ ok: false, status: 400, text: async () => JSON.stringify({ error: { message: 'Request blocked due to prohibited content guidelines. Please modify your input and retry.' } }) })) as any;
-        expect(isImageRefusalError(await generateImage('key', 'p', '1:1', { fetchImpl: prohibited }).catch(e => e))).toBe(true);
+        expect(isImageRefusalError(await generateImage(MODEL, KEYS, 'p', '1:1', { fetchImpl: prohibited }).catch(e => e))).toBe(true);
     });
 
     it('keeps other 400s and a text-only explanation apart from refusals', async () => {
         const badRequest = jest.fn(async () => ({ ok: false, status: 400, text: async () => JSON.stringify({ error: { message: 'Invalid aspect_ratio', code: 'invalid_argument' } }) })) as any;
-        const error = await generateImage('key', 'p', '1:1', { fetchImpl: badRequest }).catch(e => e);
+        const error = await generateImage(MODEL, KEYS, 'p', '1:1', { fetchImpl: badRequest }).catch(e => e);
         expect(isImageRefusalError(error)).toBe(false);
         expect(error.message).toContain('HTTP 400');
         expect(error.message).toContain('Invalid aspect_ratio');
@@ -239,7 +250,7 @@ describe('generateImage', () => {
             ok: true, status: 200, text: async () => '',
             json: async () => ({ status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text: 'I cannot help with that request because it was blocked by policy.' }] }] }),
         })) as any;
-        const refusal = await generateImage('key', 'p', '1:1', { fetchImpl: textOnly }).catch(e => e);
+        const refusal = await generateImage(MODEL, KEYS, 'p', '1:1', { fetchImpl: textOnly }).catch(e => e);
         expect(isImageRefusalError(refusal)).toBe(true);
         expect(refusal.code).toBe('text_block');
 
@@ -247,7 +258,7 @@ describe('generateImage', () => {
             ok: true, status: 200, text: async () => '',
             json: async () => ({ status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text: 'Here is a description instead.' }] }] }),
         })) as any;
-        const plain = await generateImage('key', 'p', '1:1', { fetchImpl: silent }).catch(e => e);
+        const plain = await generateImage(MODEL, KEYS, 'p', '1:1', { fetchImpl: silent }).catch(e => e);
         expect(isImageRefusalError(plain)).toBe(false);
         expect(plain.message).toBe('Image response contained no image data (status completed; text "Here is a description instead.")');
     });
@@ -257,7 +268,7 @@ describe('generateImage', () => {
             ok: true, status: 200, text: async () => '',
             json: async () => ({ status: 'incomplete', steps: [], errors: [{ code: 'no_image', message: 'The model was unable to generate an image.' }] }),
         })) as any;
-        const error = await generateImage('key', 'p', '1:1', { fetchImpl: noImage }).catch(e => e);
+        const error = await generateImage(MODEL, KEYS, 'p', '1:1', { fetchImpl: noImage }).catch(e => e);
         expect(isImageRefusalError(error)).toBe(false);
         expect(error.message).toBe('Image response contained no image data (status incomplete; code no_image; The model was unable to generate an image.)');
     });
@@ -276,7 +287,7 @@ describe('drawPortraitSheet', () => {
             ok: true, status: 200, text: async () => '',
             json: async () => ({ steps: [{ content: [{ type: 'image', data: Buffer.from('grid').toString('base64') }] }], usage: { total_input_tokens: 100, output_tokens_by_modality: [{ modality: 'image', tokens: 1120 }] } }),
         })) as any;
-        const out = await drawPortraitSheet('key', sharp, {
+        const out = await drawPortraitSheet(MODEL, KEYS, sharp, {
             purpose: 'a party game',
             setting: { title: 'T', description: 'D' },
             cells: [cell(1), cell(2), cell(3), cell(4)],

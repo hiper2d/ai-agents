@@ -1,3 +1,5 @@
+import { API_KEY_CONSTANTS } from './api-keys';
+
 /**
  * Model catalog and pricing.
  *
@@ -13,20 +15,7 @@
  * the consumer, keyed by the same stable model ids.
  */
 
-export const API_KEY_CONSTANTS = {
-    OPENAI: 'OPENAI_API_KEY',
-    ANTHROPIC: 'ANTHROPIC_API_KEY',
-    GOOGLE: 'GOOGLE_API_KEY',
-    MISTRAL: 'MISTRAL_API_KEY',
-    DEEPSEEK: 'DEEPSEEK_API_KEY',
-    GROK: 'GROK_API_KEY',
-    MOONSHOT: 'MOONSHOT_API_KEY',
-    Z_AI: 'Z_AI_API_KEY',
-    FUGU: 'FUGU_API_KEY',
-    QWEN: 'QWEN_API_KEY',
-    MINIMAX: 'MINIMAX_API_KEY',
-    META: 'META_API_KEY'
-} as const;
+export { API_KEY_CONSTANTS };
 
 /**
  * Providers whose API ENFORCES a JSON schema on the answer (askWithZodSchema sends the
@@ -1039,9 +1028,10 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
     [SupportedAiModels[LLM_CONSTANTS.GEMINI_LITE].modelApiName]: {
         // Cache storage cost ($1.00 / 1M tokens per hour) is not tracked here — the
         // schema only models per-token call costs, not time-based storage.
+        // Read off ai.google.dev/gemini-api/docs/pricing 2026-12-26 (1.50 / 0.025 until 0.54.0 was too low).
         inputPrice: 0.30,
-        outputPrice: 1.50,
-        cacheHitPrice: 0.025
+        outputPrice: 2.50,
+        cacheHitPrice: 0.03
     },
 
     // Mistral 5 Nano and Flash: Mistral's own price table, read by Alex on 2026-12-18 (lib

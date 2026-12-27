@@ -22,12 +22,13 @@ export { findDividers, equalSplitGrid, detectSheetGrid, describeDividers } from 
 export type { GreyPlane, SheetGrid } from './sheet-detection';
 
 export {
-    IMAGE_MODEL_CONSTANTS, IMAGE_MODEL_PRICING, DEFAULT_IMAGE_MODEL, calculateImageCost,
+    IMAGE_MODEL_CONSTANTS, IMAGE_MODELS, IMAGE_MODEL_PRICING, DEFAULT_IMAGE_MODEL, calculateImageCost,
 } from './image-catalog';
-export type { ImageModelId, ImageModelPricing } from './image-catalog';
+export type { ImageModelId, ImageModelPricing, ImageProvider } from './image-catalog';
 
-export { generateImage, ImageRefusalError, isImageRefusalError } from './google-image';
-export type { GenerateImageOptions, ImageAspectRatio } from './google-image';
+export { generateImage } from './generate-image';
+export type { GenerateImageOptions, ImageAspectRatio } from './generate-image';
+export { ImageRefusalError, isImageRefusalError } from './image-refusal';
 
 export {
     gridFor, padCells, buildPortraitSheetPrompt, sliceSheet, cutCard, drawPortraitSheet,

@@ -1,4 +1,6 @@
-import { generateImage, GenerateImageOptions } from './google-image';
+import type { ApiKeyMap } from '../types';
+import { generateImage, GenerateImageOptions } from './generate-image';
+import type { ImageModelId } from './image-catalog';
 import { defaultFraming } from './framing';
 import { describeDividers, detectSheetGrid, equalSplitGrid } from './sheet-detection';
 import { CARD_HEIGHT_PX, CARD_WIDTH_PX, DrawnSheet, ImageRect, PortraitCell, PortraitSlice, SharpLike } from './types';
@@ -192,7 +194,7 @@ export interface DrawPortraitSheetSpec extends Omit<PortraitSheetPrompt, 'cols' 
 }
 
 export interface DrawPortraitSheetOptions extends SliceSheetOptions {
-    image?: Pick<GenerateImageOptions, 'model' | 'imageSize' | 'thinkingLevel' | 'fetchImpl'>;
+    image?: Pick<GenerateImageOptions, 'imageSize' | 'google' | 'fetchImpl'>;
 }
 
 export interface DrawnPortraitSheet {
@@ -207,10 +209,10 @@ export interface DrawnPortraitSheet {
  * cards. Filler cells are drawn and discarded; `portraits` has exactly one entry
  * per input cell, in order.
  */
-export async function drawPortraitSheet(apiKey: string, sharp: SharpLike, spec: DrawPortraitSheetSpec, opts: DrawPortraitSheetOptions = {}): Promise<DrawnPortraitSheet> {
+export async function drawPortraitSheet(modelId: ImageModelId, apiKeys: ApiKeyMap, sharp: SharpLike, spec: DrawPortraitSheetSpec, opts: DrawPortraitSheetOptions = {}): Promise<DrawnPortraitSheet> {
     const { cells, cols, rows, realCount } = padCells(spec.cells, spec.fillerPrompt);
     const prompt = buildPortraitSheetPrompt({ cells, cols, rows, purpose: spec.purpose, setting: spec.setting, artStyle: spec.artStyle });
-    const image = await generateImage(apiKey, prompt, '4:3', opts.image);
+    const image = await generateImage(modelId, apiKeys, prompt, '4:3', opts.image);
     const { slices, sheet } = await sliceSheet(sharp, image.buffer, cells, realCount, cols, rows, opts);
     return { portraits: slices, sheet, costUSD: image.costUSD };
 }

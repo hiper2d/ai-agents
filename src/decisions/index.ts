@@ -1,11 +1,16 @@
 /**
  * `@hiper2d/ai-agents/decisions` — decision models: judges that answer fixed questions.
  *
- * They read evidence plus named questions (pick one, yes/no, a level on a scale) and return
- * calibrated probabilities for all of them in one sub-second call, billed on input tokens only.
- * They cannot write text or count. Two providers, one question and answer shape (Jev's), so a
- * host can swap them or use one as the other's backup. Kept off the main entry because it
- * needs no provider SDK.
+ * `decide(modelId, apiKeys, evidence, questions)` returns calibrated probabilities for every
+ * question in one sub-second call, billed on input tokens only. The models cannot write text or
+ * count. Questions, answers and errors are the same for every provider, so a host swaps models,
+ * or uses one as another's backup, by changing the id. The models are not calibrated alike:
+ * thresholds belong to the host, per model.
  */
-export * from './jev';
-export * from './openai-decisions';
+export { decide } from './decide';
+export * from './decision-catalog';
+export { DecisionError } from './types';
+export type {
+    DecisionEvidence, ChoiceQuestion, YesNoQuestion, ScoreQuestion, DecisionQuestion,
+    ChoiceAnswer, YesNoAnswer, ScoreAnswer, DecisionAnswerFor, DecisionResult, DecideOptions,
+} from './types';
