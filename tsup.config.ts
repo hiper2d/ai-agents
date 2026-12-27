@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-    entry: { index: 'src/index.ts', images: 'src/images/index.ts' },
+    entry: { index: 'src/index.ts', images: 'src/images/index.ts', decisions: 'src/decisions/index.ts' },
     format: ['cjs', 'esm'],
     dts: true,
     sourcemap: true,

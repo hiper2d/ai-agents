@@ -6,8 +6,8 @@ with per-model tuning defaults, and token cost accounting (cache tiers, extended
 peak-valley pricing).
 
 Extracted from the [AI Werewolf](https://aiwerewolf.net) game so its model layer can be
-shared across apps. Text agents today; TTS, STT and image-generation agents are planned as
-subpath exports.
+shared across apps. Voice agents (speech and transcription) are on the main entry; image
+generation and decision models are the subpaths `/images` and `/decisions`.
 
 Migrating a project that has its own agent implementations? Hand [`MIGRATION.md`](./MIGRATION.md)
 to your AI coding assistant — it is written for that job.
@@ -107,6 +107,30 @@ image and an `errors[]` code such as `image_safety`) throws `ImageRefusalError` 
 `isImageRefusalError(error)` — by name, since this subpath is bundled apart from the main
 entry's `ModelRefusalError`. Any other imageless reply is a plain `Error` naming the
 interaction `status` and error code.
+
+### Decision models (`@hiper2d/ai-agents/decisions`)
+
+Judges, not chat models: they read some evidence plus named questions and answer each one from
+the options you give, with probabilities. One sub-second call, billed on input tokens only. They
+cannot write text, count or do arithmetic. Three question types: `choice` (pick one), `noul`
+(yes/no as a probability) and `score` (a level on a scale, lowest first).
+
+```ts
+import { askJev, askOpenAiDecisions, JevChoiceQuestion } from '@hiper2d/ai-agents/decisions';
+
+const questions = {
+    outcome: { type: 'choice', instructions: 'What did the player do with the task?', criteria: {
+        did_it: 'says it is done', refused: 'openly says no', dodged: 'stalls or changes the subject',
+    } } satisfies JevChoiceQuestion,
+};
+const { answers, costUSD } = await askJev(process.env.TYPESAFE_API_KEY!, { reply }, questions, { timeoutMs: 3000 });
+answers.outcome.choice; // 'refused', with .probabilities and .confidence
+```
+
+`askJev` is typesafe.ai's Jev ($0.042 per 1M input tokens). `askOpenAiDecisions` is OpenAI's
+Decisions API on `gpt-6-luna` ($0.10) and takes and returns the same shapes, so either can back
+up the other. The two are not calibrated alike: set thresholds per judge. OpenAI may refuse a
+question when no option fits; name it in `optionalQuestions` to lose that answer, not the call.
 
 ### Budget control
 
