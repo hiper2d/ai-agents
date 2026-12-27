@@ -168,6 +168,21 @@ export class ClaudeAgent extends AbstractAgent {
         return messages;
     }
 
+    /**
+     * `reason` is Anthropic's own category (`reasoning_extraction`, `cyber`, `bio`, ...), or
+     * "refusal" when it gives none. The two call for different fixes: `reasoning_extraction`
+     * means the prompt asked for the model's thinking, and only a reworded prompt helps.
+     */
+    private refusalError(response: unknown): ModelRefusalError {
+        const category = (response as any)?.stop_details?.category;
+        this.logger(`${this.model} refused: ${category ?? 'no category'}`);
+        if (typeof category !== 'string' || !category) {
+            return new ModelRefusalError(this.model, undefined, 'refusal');
+        }
+        // In the text too: hosts store and re-wrap errors as strings.
+        return new ModelRefusalError(this.model, `${this.model} refused to answer (stop_reason: refusal, category: ${category})`, category);
+    }
+
     /** Logs the thinking blocks the API dropped under `drop_block` (see checksThinkingBinding). */
     private logDroppedThinking(response: unknown): void {
         const dropped = (response as any)?.input_transformations;
@@ -424,7 +439,7 @@ export class ClaudeAgent extends AbstractAgent {
             }
 
             if ((response as any).stop_reason === 'refusal') {
-                throw new ModelRefusalError(this.model, undefined, 'refusal');
+                throw this.refusalError(response);
             }
             this.logDroppedThinking(response);
             // Opus 5.6 / Sonnet 5.6: a structured output can stop with HTTP 200 and this stop
@@ -576,7 +591,7 @@ export class ClaudeAgent extends AbstractAgent {
             }
 
             if ((response as any).stop_reason === 'refusal') {
-                throw new ModelRefusalError(this.model, undefined, 'refusal');
+                throw this.refusalError(response);
             }
             this.logDroppedThinking(response);
             if (!('content' in response) || !Array.isArray(response.content) || response.content.length === 0) {
