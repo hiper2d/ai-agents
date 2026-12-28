@@ -5,6 +5,7 @@ import {
     toFuguEffort,
     toGeminiEffort,
     toGlmEffort,
+    toKimiEffort,
     toOpenAIEffort,
     REASONING_EFFORT_SCALE,
 } from './reasoning-effort';
@@ -25,6 +26,13 @@ describe('reasoning effort clamping', () => {
             expect(to('xhigh')).toBe('max');
             expect(to('minimal')).toBe('low');
         }
+    });
+
+    it('keeps medium and xhigh on Kimi Flash, which K3.1 Pro does not take', () => {
+        expect(toKimiEffort('medium', 'kimi-k3.2-flash')).toBe('medium');
+        expect(toKimiEffort('xhigh', 'kimi-k3.2-flash')).toBe('xhigh');
+        expect(toKimiEffort('medium', 'kimi-k3.1-pro')).toBe('high');
+        expect(toKimiEffort('medium', 'kimi-k3.1-pro-highspeed')).toBe('high');
     });
 
     it('caps Gemini at high and OpenAI at xhigh', () => {

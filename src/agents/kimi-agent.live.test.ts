@@ -16,9 +16,9 @@ import { assistantPrompt, sampleHistory, ReplySchema, SceneSchema, SILENT_LOGGIN
 const apiKey = process.env[API_KEY_CONSTANTS.MOONSHOT];
 const describeLive = apiKey ? describe : describe.skip;
 const KIMI = SupportedAiModels[LLM_CONSTANTS.KIMI].modelApiName;
-// Both catalog entries go through the same agent: Pro and its highspeed serving tier (2x price,
-// ~2x tokens/s). The suite runs once per id so a repoint of either is caught here.
-const KIMI_IDS = [LLM_CONSTANTS.KIMI, LLM_CONSTANTS.KIMI_HIGHSPEED].map(id => SupportedAiModels[id].modelApiName);
+// Every catalog entry goes through the same agent: Pro, its highspeed serving tier (2x price,
+// ~2x tokens/s) and Flash. The suite runs once per id so a repoint of either is caught here.
+const KIMI_IDS = [LLM_CONSTANTS.KIMI, LLM_CONSTANTS.KIMI_HIGHSPEED, LLM_CONSTANTS.KIMI_FLASH].map(id => SupportedAiModels[id].modelApiName);
 
 // Kimi K3 rejects any temperature but 1 and the agent never sends the field, so the value
 // passed here is irrelevant; 0 mirrors how the factory constructs it.

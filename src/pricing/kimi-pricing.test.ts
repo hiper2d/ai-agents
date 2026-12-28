@@ -126,6 +126,7 @@ describe('Kimi Pricing Utils', () => {
             expect(MODEL_PRICING['kimi-k3.1-pro'].outputPrice).toBe(10.00);
             expect(MODEL_PRICING['kimi-k3.1-pro'].cacheHitPrice).toBe(0.20);
             expect(MODEL_PRICING['kimi-k3.1-pro-highspeed']).toEqual({ inputPrice: 4.00, outputPrice: 20.00, cacheHitPrice: 0.20 });
+            expect(MODEL_PRICING['kimi-k3.2-flash']).toEqual({ inputPrice: 0.30, outputPrice: 1.20, cacheHitPrice: 0.006 });
         });
     });
 });

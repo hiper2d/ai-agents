@@ -88,6 +88,8 @@ export const LLM_CONSTANTS = {
     // Kimi K3.1 Pro Highspeed: the same model served 2-3x faster at 2x the price (added
     // 2026-10-23). Version-free like `kimi`, so a K3.2 repoint keeps both ids.
     KIMI_HIGHSPEED: 'kimi-highspeed',
+    // Kimi K3.2 Flash: Moonshot's first small, cheap model (added 2026-12-28).
+    KIMI_FLASH: 'kimi-flash',
     GLM: 'glm',
     GLM_FLASH: 'glm-flash',
     FUGU_MAX: 'fugu-max',
@@ -509,6 +511,21 @@ export const SupportedAiModels: Record<string, ModelConfig> = {
         hasThinking: true,
         reasoningEffort: 'high',
         tags: ['expensive'],
+    },
+    // Kimi K3.2 Flash (platform.kimi.ai K3.2 Flash quickstart, read 2026-12-28): 1M context, always
+    // reasons, five effort levels (low|medium|high|xhigh|max, default max, which the docs say
+    // overthinks). Pinned 'medium' on a 2026-12-28 probe of ~60 werewolf bot turns (8-10k tokens
+    // in): 1.6-1.8s a turn asked alone (6.1s for end-of-day notes), 82-560 output tokens, every
+    // answer valid. 'low' was no cheaper in practice and twice wrote a vote announcement in place
+    // of a chat reply; 'high' reasoned longer for replies of the same quality.
+    // `fast` until production turns say otherwise.
+    [LLM_CONSTANTS.KIMI_FLASH]: {
+        displayName: 'Kimi K3.2 Flash',
+        modelApiName: 'kimi-k3.2-flash',
+        apiKeyName: API_KEY_CONSTANTS.MOONSHOT,
+        hasThinking: true,
+        reasoningEffort: 'medium',
+        tags: ['fast', 'cheap'],
     },
 
     // Z.AI models — thinking-only entry (non-thinking variant retired 2026-08-05)
@@ -949,6 +966,13 @@ export const MODEL_PRICING: Record<string, ModelPricing> = {
         inputPrice: 4.00,
         outputPrice: 20.00,
         cacheHitPrice: 0.20
+    },
+    // K3.2 Flash (same page, 2026-12-28): flat across the 1M context. The 5m cache write costs the
+    // plain input price, so leaving writes out changes nothing here.
+    [SupportedAiModels[LLM_CONSTANTS.KIMI_FLASH].modelApiName]: {
+        inputPrice: 0.30,
+        outputPrice: 1.20,
+        cacheHitPrice: 0.006
     },
 
     // Z.AI models

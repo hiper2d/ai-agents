@@ -31,7 +31,7 @@ export class KimiAgent extends AbstractAgent {
             stream: false,
             max_tokens: this.maxOutputTokens,
             // "max" is not in the OpenAI SDK's ReasoningEffort union, hence the cast.
-            reasoning_effort: toKimiEffort(this.reasoningEffort ?? 'max') as any,
+            reasoning_effort: toKimiEffort(this.reasoningEffort ?? 'max', this.model) as any,
         };
     }
 

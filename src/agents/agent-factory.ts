@@ -63,6 +63,7 @@ export class AgentFactory {
                 return new MistralAgent(name, instruction, model.modelApiName, key, shouldEnableThinking);
             case LLM_CONSTANTS.KIMI:
             case LLM_CONSTANTS.KIMI_HIGHSPEED:
+            case LLM_CONSTANTS.KIMI_FLASH:
                 // Kimi K3 rejected any temperature but 1; the agent never sends the field.
                 return new KimiAgent(name, instruction, model.modelApiName, key, 0, shouldEnableThinking);
 

@@ -37,7 +37,8 @@ import type { ReasoningEffort } from './catalog';
  *   Chat Completions has no equivalent. Grok 4.6 and earlier had no knob at all.
  * - Moonshot Kimi K3 (platform.kimi.ai/docs/guide/use-reasoning-effort, 2026-09-22):
  *   low|high|max, default max, top-level on Chat Completions. Moonshot shipped the lower
- *   levels after launch; K3 accepted only "max" when this agent was written.
+ *   levels after launch; K3 accepted only "max" when this agent was written. K3.2 Flash
+ *   (same page, 2026-12-28) takes low|medium|high|xhigh|max, default max.
  * - Qwen 3.8 max/flash (docs.qwencloud.com, re-probed 2026-09-22): low|medium|xhigh, default
  *   xhigh, with `high` and `max` aliased onto xhigh and `minimal` onto low. It is a coarse
  *   alias for thinking_budget (low = 4,096, medium = 16,384, xhigh = 262,144 tokens) and the
@@ -56,7 +57,7 @@ export type FuguReasoningEffort = 'high' | 'xhigh' | 'max';
 export type MetaReasoningEffort = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export type MistralReasoningEffort = 'low' | 'high' | 'max';
 export type XaiReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh';
-export type KimiReasoningEffort = 'low' | 'high' | 'max';
+export type KimiReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export type MiniMaxReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 /** The shared scale, lowest first. */
@@ -71,7 +72,9 @@ export const FUGU_REASONING_EFFORTS: readonly FuguReasoningEffort[] = ['high', '
 export const META_REASONING_EFFORTS: readonly MetaReasoningEffort[] = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 export const MISTRAL_REASONING_EFFORTS: readonly MistralReasoningEffort[] = ['low', 'high', 'max'];
 export const XAI_REASONING_EFFORTS: readonly XaiReasoningEffort[] = ['low', 'medium', 'high', 'xhigh'];
+/** K3 and K3.1 Pro (both serving tiers). */
 export const KIMI_REASONING_EFFORTS: readonly KimiReasoningEffort[] = ['low', 'high', 'max'];
+export const KIMI_FLASH_REASONING_EFFORTS: readonly KimiReasoningEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 export const MINIMAX_REASONING_EFFORTS: readonly MiniMaxReasoningEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 /** Clamps `effort` to the nearest level in `allowed` (by rank on the shared scale, ties go up). */
@@ -99,5 +102,7 @@ export const toMetaEffort = (effort: ReasoningEffort): MetaReasoningEffort => cl
 export const toFuguEffort = (effort: ReasoningEffort): FuguReasoningEffort => clampReasoningEffort(effort, FUGU_REASONING_EFFORTS);
 export const toMistralEffort = (effort: ReasoningEffort): MistralReasoningEffort => clampReasoningEffort(effort, MISTRAL_REASONING_EFFORTS);
 export const toXaiEffort = (effort: ReasoningEffort): XaiReasoningEffort => clampReasoningEffort(effort, XAI_REASONING_EFFORTS);
-export const toKimiEffort = (effort: ReasoningEffort): KimiReasoningEffort => clampReasoningEffort(effort, KIMI_REASONING_EFFORTS);
+/** The Flash models take two more levels than Pro. */
+export const toKimiEffort = (effort: ReasoningEffort, modelApiName = ''): KimiReasoningEffort =>
+    clampReasoningEffort(effort, modelApiName.includes('flash') ? KIMI_FLASH_REASONING_EFFORTS : KIMI_REASONING_EFFORTS);
 export const toMiniMaxEffort = (effort: ReasoningEffort): MiniMaxReasoningEffort => clampReasoningEffort(effort, MINIMAX_REASONING_EFFORTS);
